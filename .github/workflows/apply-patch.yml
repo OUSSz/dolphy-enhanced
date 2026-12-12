@@ -4,7 +4,7 @@ name: Apply pending patch
 # MainActivity.kt is 300 KB. This job applies the compressed patch split into
 # three parts, commits it with the maintainer identity, then deletes the
 # payload and this workflow in the same commit.
-# Retry 3: report the exact push error as a check annotation.
+# Retry 4: the push changes workflow files, so the token needs workflows: write.
 on:
   push:
     paths:
@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  workflows: write
 
 jobs:
   apply:
@@ -35,7 +36,6 @@ jobs:
           git config user.email "cameleonnbss@users.noreply.github.com"
           git add -A
           git commit -m "3.7: stability, permissions, tests, docs and translations"
-          echo "::notice title=token permissions::$(curl -sI -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/cameleonnbss/dolphy-enhanced | grep -i x-accepted-github-permissions | tr -d '\r')"
           if ! git push > /tmp/push.log 2>&1; then
             echo "::error title=push failed::$(tr '\n' ' ' < /tmp/push.log | cut -c1-900)"
             exit 1
