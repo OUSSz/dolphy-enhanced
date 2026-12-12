@@ -99,28 +99,21 @@ This README is also available in:
 [Français](README-fr.md) · [Español](README-es.md) · [Deutsch](README-de.md) ·
 [Русский](README-ru.md) · [中文](README-zh.md)
 
+## Continuous integration
+
+Every push to `main` and every pull request runs the translation checks, the
+hardcoded-string guard, the unit tests and a debug build
+(`.github/workflows/build.yml`).
+
+Android lint is a **manual** job in that workflow. On this codebase it was still
+analysing after 30 minutes locally and on a clean runner, so it does not gate
+builds. Run it from the Actions tab (`Run workflow`) when you need it.
+
 ## Releases
 
-Debug builds are produced by CI on every push to `main` (see
-`.github/workflows/build.yml`), together with unit tests and lint. To cut a
-tagged release:
-
-```bash
-git tag -a v3.7 -m "Dolphy Enhanced 3.7"
-git push origin v3.7
-```
-
-Suggested release description:
-
-> **Dolphy Enhanced 3.7**
-> Unit tests and lint in CI · 11 unused runtime permissions removed · permission
-> denial now reported correctly · `SECURITY.md` and `CHANGELOG.md` · cleaner
-> `HexUtils`, language normalisation and manifest · 16 complete locales (1155
-> keys each) · IR database as a downloadable pack (APK 63 → 38 MB) · AI module
-> generator with provider presets · NFC/RFID card database (90 entries) · OUI
-> manufacturer lookup · first-launch usage gate · Functions screen search ·
-> streaming wordlists + generated patterns · root detection with manager and
-> version. Educational and authorised targets only.
+Publishing a GitHub release runs `.github/workflows/release.yml`. That job builds
+the APK from the tagged commit, runs the unit tests, and attaches
+`Dolphy-Enhanced-<tag>-debug.apk` to the release.
 
 ## Licence
 
