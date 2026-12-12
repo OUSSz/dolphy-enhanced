@@ -38,6 +38,15 @@ jobs:
       - name: String escaping check
         run: python3 tools/i18n/check_escaping.py --strict
 
+      - name: Hardcoded string guard
+        run: python3 tools/i18n/check_hardcoded.py --strict
+
+      - name: Unit tests
+        run: gradle :app:testDebugUnitTest --stacktrace --no-daemon
+
+      - name: Android lint
+        run: gradle :app:lintDebug --stacktrace --no-daemon
+
       - name: Assemble debug APK
         run: gradle :app:assembleDebug --stacktrace --no-daemon
 
