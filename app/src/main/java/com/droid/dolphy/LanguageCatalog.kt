@@ -28,6 +28,10 @@ object LanguageCatalog {
 
     const val SYSTEM = "system"
 
+    // Resource qualifiers use "zh-rCN"; BCP-47 uses "zh-CN". Accept both.
+    // Declared before the maps that call normalize(), or it is null during init.
+    private val RESOURCE_REGION = Regex("^([a-z]{2,3})-r([a-z]{2})$")
+
     val languages: List<AppLanguage> = listOf(
         AppLanguage("en", "English", "English", "EN"),
         AppLanguage("ru", "Русский", "Russian", "RU"),
@@ -74,10 +78,10 @@ object LanguageCatalog {
         return Locale.forLanguageTag(resolved.tag)
     }
 
-    private fun normalize(tag: String?): String =
-        tag.orEmpty()
-            .trim()
-            .replace('_', '-')
-            .removePrefix("r")
-            .lowercase(Locale.ROOT)
+    private fun normalize(tag: String?): String {
+        val cleaned = tag.orEmpty().trim().replace('_', '-').lowercase(Locale.ROOT)
+        return RESOURCE_REGION.replace(cleaned) { match ->
+            "${match.groupValues[1]}-${match.groupValues[2]}"
+        }
+    }
 }

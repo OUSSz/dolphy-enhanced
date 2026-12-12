@@ -9,7 +9,9 @@ No root required for most modules.
 
 > ⚠️ Use only on devices and networks you own or are explicitly authorised to
 > test. Jamming, disrupting third-party devices or intercepting other people's
-> traffic is illegal in most countries and is **not** part of this build.
+> traffic is illegal in most countries. This build **does** contain disruption
+> modules (Bluetooth L2CAP stress, BLE advertising spam, IR jammer); they are
+> meant for lab work on your own equipment only. See [`SECURITY.md`](SECURITY.md).
 
 ---
 
@@ -35,7 +37,7 @@ Türkçe · Українська · Polski · العربية · हिन्द�
   vendor+suffix) with zero APK weight.
 
 ### Card database
-A browsable reference of ~37 NFC/RFID families — MIFARE Classic/Plus/DESFire,
+A browsable reference of ~90 NFC/RFID families — MIFARE Classic/Plus/DESFire,
 NTAG, ICODE, FeliCa, Calypso, EMV AIDs (Visa, Mastercard, Amex, UnionPay, JCB,
 MIR), HID iCLASS/Seos, LEGIC, City Union / T-Union transit, ePassport, hotel
 keys, and the 125 kHz credentials a phone *cannot* read. Searchable by name,
@@ -65,7 +67,8 @@ gradle assembleDebug
 ```
 
 Requires JDK 17+ and Android SDK 36. The output APK lands in
-`app/build/outputs/apk/debug/`.
+`app/build/outputs/apk/debug/`. The repository has no Gradle wrapper yet; use a
+local Gradle 8.11+ (`gradle :app:assembleDebug`).
 
 Release builds are signed with the debug key by default — replace
 `signingConfigs` before publishing.
@@ -84,8 +87,11 @@ plugin-examples/                        .dolphyplugin samples
 
 ## Documentation
 
-- [`docs/ENHANCED.md`](docs/ENHANCED.md) — what changed in 2.7, roadmap, and what
-  is deliberately out of scope.
+- [`CHANGELOG.md`](CHANGELOG.md) — release history from 3.0 to 3.7.
+- [`SECURITY.md`](SECURITY.md) — data handling, permissions, plugin trust model
+  and how to verify a build. Read this first if a scanner flagged the APK.
+- [`docs/ENHANCED.md`](docs/ENHANCED.md) — detailed notes for each release,
+  roadmap, and what is deliberately out of scope.
 - [`docs/MODULE-ROADMAP.md`](docs/MODULE-ROADMAP.md) — the full module roadmap.
 - [`docs/ADD-A-MODULE.md`](docs/ADD-A-MODULE.md) — extend the app.
 
@@ -96,22 +102,25 @@ This README is also available in:
 ## Releases
 
 Debug builds are produced by CI on every push to `main` (see
-`.github/workflows/build.yml`). To cut a tagged release:
+`.github/workflows/build.yml`), together with unit tests and lint. To cut a
+tagged release:
 
 ```bash
-git tag -a v3.6 -m "Dolphy Enhanced 3.6"
-git push origin v3.6
+git tag -a v3.7 -m "Dolphy Enhanced 3.7"
+git push origin v3.7
 ```
 
 Suggested release description:
 
-> **Dolphy Enhanced 3.6**
-> All 16 languages complete (1155 keys each) · IR database as a downloadable
-> pack (APK 63 → 38 MB) · AI module generator with provider presets · NFC/RFID
-> card database (90 entries, security verdict per card) · OUI manufacturer
-> lookup · first-launch usage gate · Functions screen search · streaming
-> wordlists + generated patterns · root detection with manager and version.
-> Educational and authorised targets only.
+> **Dolphy Enhanced 3.7**
+> Unit tests and lint in CI · 11 unused runtime permissions removed · permission
+> denial now reported correctly · `SECURITY.md` and `CHANGELOG.md` · cleaner
+> `HexUtils`, language normalisation and manifest · 16 complete locales (1155
+> keys each) · IR database as a downloadable pack (APK 63 → 38 MB) · AI module
+> generator with provider presets · NFC/RFID card database (90 entries) · OUI
+> manufacturer lookup · first-launch usage gate · Functions screen search ·
+> streaming wordlists + generated patterns · root detection with manager and
+> version. Educational and authorised targets only.
 
 ## Licence
 

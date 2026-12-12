@@ -1,3 +1,32 @@
+# Dolphy Enhanced — 3.7
+
+`versionCode 37` · `versionName 3.7-enhanced`
+
+## A maintenance release
+
+The 3.0–3.6 work added features. 3.7 is about making the repository safe to
+build and honest about what it ships.
+
+- **First unit tests in the project.** `LanguageCatalog`, `HexUtils` and
+  `WordlistGenerator` are pure JVM code and now covered by JUnit; CI runs them
+  before assembling the APK.
+- **Eleven unused permissions removed.** `CAMERA`, the three media reads,
+  `BODY_SENSORS`, `ACTIVITY_RECOGNITION`, `WRITE_SETTINGS`,
+  `WRITE_SECURE_SETTINGS`, `TETHER_PRIVILEGED` and `ACCESS_COARSE_LOCATION` were
+  declared but never used outside a plugin bridge that does not need them.
+- **A real permission bug.** The Bluetooth request callback used `any` instead
+  of `all`, so denying one permission still produced the "ready" state.
+- **The README was wrong about jamming.** It said disruption modules were not
+  in the build. They are (Bluetooth L2CAP stress, BLE spam, IR jammer). The
+  warning now says so, and `SECURITY.md` explains why scanners flag the APK.
+- **`SECURITY.md` and `CHANGELOG.md`.** Data handling, every permission, plugin
+  trust model, build verification and issue history now live in the repository
+  instead of only in this file.
+- **A guard against translation regressions.** `check_hardcoded.py` fails CI if
+  new Russian literals are added to Kotlin sources.
+
+---
+
 # Dolphy Enhanced — 3.6
 
 `versionCode 36` · `versionName 3.6-enhanced`

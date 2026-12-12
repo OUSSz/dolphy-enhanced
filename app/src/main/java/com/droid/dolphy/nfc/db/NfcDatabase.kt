@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [NfcScanEntity::class],
     version = 1,
-    exportSchema = true,
+    exportSchema = false,
 )
 abstract class NfcDatabase : RoomDatabase() {
     abstract fun scans(): NfcScanDao

@@ -100,7 +100,6 @@ import com.droid.dolphy.network.MyCamScreen
 import com.droid.dolphy.network.NetworkDiagnosticHubScreen
 import com.droid.dolphy.plugin.ai.AiModuleScreen
 import com.droid.dolphy.nfc.NfcViewModel
-import com.droid.dolphy.plugin.ai.AiModuleScreen
 import com.droid.dolphy.nfc.NfcViewModelFactory
 import com.droid.dolphy.nfc.ui.*
 import com.droid.dolphy.plugin.ui.PluginHostScreen
@@ -137,7 +136,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
@@ -644,8 +642,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    private fun ensureIrdbCopied() {
-    }
 
     private val spamViewModel: SpamViewModel by viewModels { SpamViewModelFactory(application) }
     private val dolphyViewModel: DolphyViewModel by viewModels { DolphyViewModelFactory(application) }
@@ -654,7 +650,9 @@ class MainActivity : ComponentActivity() {
     private val pendingPluginUri = mutableStateOf<String?>(null)
 
     private val requestBluetoothPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-        if (permissions.values.any { it }) spamViewModel.onPermissionsGranted() else spamViewModel.onPermissionsDenied()
+        // All requested permissions are needed: reporting success when one is
+        // denied leaves the UI showing "granted" while scans silently fail.
+        if (permissions.values.all { it }) spamViewModel.onPermissionsGranted() else spamViewModel.onPermissionsDenied()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

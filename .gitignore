@@ -19,3 +19,5 @@ Dolphy-Enhanced-*.apk
 
 # machine translation cache (tools/i18n/machine_translate.py)
 tools/i18n/.mt_cache.json
+__pycache__/
+*.pyc
