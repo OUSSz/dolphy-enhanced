@@ -3,8 +3,8 @@ name: Apply pending patch
 # One-off helper: the connected GitHub app can only write small files, and
 # MainActivity.kt is 300 KB. This job applies the compressed patch split into
 # three parts, commits it with the maintainer identity, then deletes the
-# payload and this workflow in the same commit.
-# Retry 4: the push changes workflow files, so the token needs workflows: write.
+# payload. GITHUB_TOKEN cannot touch .github/workflows, so the two workflow
+# files in the patch are excluded and committed separately by the app.
 on:
   push:
     paths:
@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: write
-  workflows: write
 
 jobs:
   apply:
@@ -29,9 +28,9 @@ jobs:
           set -e
           cat .github/payload/part* | base64 -d | gunzip > /tmp/pending.patch
           sha256sum /tmp/pending.patch
-          git apply --check /tmp/pending.patch
-          git apply /tmp/pending.patch
-          rm -rf .github/payload .github/workflows/apply-patch.yml
+          git apply --check --exclude='.github/workflows/*' /tmp/pending.patch
+          git apply --exclude='.github/workflows/*' /tmp/pending.patch
+          rm -rf .github/payload
           git config user.name "camzzz"
           git config user.email "cameleonnbss@users.noreply.github.com"
           git add -A
