@@ -1,7 +1,9 @@
 {
   "app/src/main/java/com/droid/dolphy/BleSpamRuntime.kt": 1,
   "app/src/main/java/com/droid/dolphy/DolphyZeroScreen.kt": 3,
+  "app/src/main/java/com/droid/dolphy/FlipperWidgetProvider.kt": 11,
   "app/src/main/java/com/droid/dolphy/IRRemotesScreen.kt": 119,
+  "app/src/main/java/com/droid/dolphy/IrWidgetRuntime.kt": 2,
   "app/src/main/java/com/droid/dolphy/LanguageCatalog.kt": 2,
   "app/src/main/java/com/droid/dolphy/MainActivity.kt": 2,
   "app/src/main/java/com/droid/dolphy/NavigationCustomization.kt": 4,
@@ -18,6 +20,7 @@
   "app/src/main/java/com/droid/dolphy/network/MyCamScreen.kt": 3,
   "app/src/main/java/com/droid/dolphy/network/NetworkDiagnosticHubScreen.kt": 8,
   "app/src/main/java/com/droid/dolphy/nfc/NdefParsing.kt": 2,
+  "app/src/main/java/com/droid/dolphy/nfc/NfcTagAnalyzer.kt": 14,
   "app/src/main/java/com/droid/dolphy/nfc/NfcTrolls.kt": 32,
   "app/src/main/java/com/droid/dolphy/nfc/ui/NfcAudioSpooferScreen.kt": 25,
   "app/src/main/java/com/droid/dolphy/nfc/ui/NfcEmulationScreens.kt": 2,

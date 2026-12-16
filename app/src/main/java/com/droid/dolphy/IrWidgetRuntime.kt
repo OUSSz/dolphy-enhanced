@@ -7,8 +7,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Category folder used by the IR jammer inside the Flipper IR database. */
+internal const val IR_JAMMER_CATEGORY = "–ò–ö –≥–ª—É—à–∏–ª–∫–∞"
 
 object IrWidgetRuntime {
     private var appContext: Context? = null
@@ -42,12 +46,15 @@ object IrWidgetRuntime {
             return
         }
         stormJob = scope.launch {
+            val self = coroutineContext[Job]
             try {
                 val assetPaths = withContext(Dispatchers.IO) {
                     IrStormRepository.getTvAssetPaths(context)
                 }
                 for (assetPath in assetPaths) {
-                    if (!isStormRunning()) break
+                    // Check the coroutine's own state: the field is not assigned
+                    // yet when the body starts, so isStormRunning() would be false.
+                    if (!isActive) break
                     val btn = withContext(Dispatchers.IO) {
                         val buttons = IrRepository.loadButtons(context, assetPath)
                         IrStormRepository.pickShutdownButton(buttons)
@@ -62,7 +69,7 @@ object IrWidgetRuntime {
             } catch (e: Exception) {
                 Log.e("IrWidgetRuntime", "Storm error: ${e.message}")
             } finally {
-                stormJob = null
+                if (stormJob === self) stormJob = null
             }
         }
     }
@@ -75,20 +82,21 @@ object IrWidgetRuntime {
             return
         }
         jammerJob = scope.launch {
+            val self = coroutineContext[Job]
             try {
                 val buttons = withContext(Dispatchers.IO) {
                     val flIndex = IrRepository.getFlipperIndex(context)
                     flIndex.entries
-                        .filter { it.key.substringBefore('/').equals("»  „ÎÛ¯ËÎÍ‡", ignoreCase = true) }
+                        .filter { it.key.substringBefore('/').equals(IR_JAMMER_CATEGORY, ignoreCase = true) }
                         .flatMap { (_, models) ->
                             models.values.flatMap { assetPath -> IrRepository.loadButtons(context, assetPath) }
                         }
                 }
                 if (buttons.isEmpty()) return@launch
 
-                while (isJammerRunning()) {
+                while (isActive) {
                     for (btn in buttons) {
-                        if (!isJammerRunning()) break
+                        if (!isActive) break
                         withContext(Dispatchers.IO) {
                             transmitIr(context, btn)
                         }
@@ -98,7 +106,7 @@ object IrWidgetRuntime {
             } catch (e: Exception) {
                 Log.e("IrWidgetRuntime", "Jammer error: ${e.message}")
             } finally {
-                jammerJob = null
+                if (jammerJob === self) jammerJob = null
             }
         }
     }
@@ -129,9 +137,9 @@ object IrWidgetRuntime {
         }
     }
 
-    private fun normalizeSearch(text: String): String {
+    internal fun normalizeSearch(text: String): String {
         return text.lowercase()
-            .replace(Regex("[^a-z0-9‡-ˇ∏]+"), " ")
+            .replace(Regex("[^a-z0-9–∞-—è—ë]+"), " ")
             .trim()
     }
 
@@ -169,4 +177,3 @@ data class UniversalAction(
     val signalName: String,
     val displayName: String
 )
-
