@@ -1,3 +1,65 @@
+# Dolphy Enhanced — 3.8
+
+`versionCode 38` · `versionName 3.8-enhanced`
+
+## USB IR that actually sends, and fewer silent failures
+
+This release follows issue #8 (external USB IR adapter) and a pass over the
+reported issues, open pull requests and repository notes.
+
+### USB IR dongles (#8)
+
+Dolphy already had a USB IR driver, but the ElkSmart / Ocrustar encoder had
+three protocol bugs that broke most real remotes:
+
+- **Timings above 2032 µs were not prescaled.** The protocol divides every
+  timing by 16 before LEB128. The old code only did that in the short branch:
+  9000 µs went out as `C0 B8 02` instead of `B3 04`, and 40000 µs as four bytes
+  instead of `C4 13`.
+- **Pulse dictionary order.** The two most frequent (mark, space) pairs must be
+  ordered by total duration: the shorter pair is shorthand `0x00`, the longer
+  `0x01`, and the longer one is written first in the header. The old code
+  ordered them by frequency.
+- **Handshake.** The required `FA FA FA FA` acknowledge was never sent, and a
+  missing device reply was treated as success. The handshake now retries up to
+  three times, validates the `FC FC FC FC XX YY` reply and sends the ACK.
+
+Also fixed around the adapter:
+
+- added the missing ElkSmart PIDs `0x045C:0x0130`, `0x0133`, `0x0189`, `0x018F`;
+- interfaces whose bulk IN and OUT endpoints do not share a number now work;
+- an existing session is released before opening a new dongle;
+- unsupported devices and denied permissions are logged with their VID:PID;
+- the README lists the supported models and explains how to report a dongle
+  that is not recognised.
+
+### Other fixes
+
+- **Three sources were Windows-1251, not UTF-8.** `IrWidgetRuntime.kt`,
+  `FlipperWidgetProvider.kt` and `NfcTagAnalyzer.kt` contained CP1251 Cyrillic
+  bytes. Kotlin compiled them as invalid UTF-8: the IR jammer widget searched
+  for a corrupted category name, the universal-remote search regex was broken,
+  and the NFC analyser and Flipper widget showed garbled text. All three are
+  UTF-8 now, and `SourceEncodingTest` fails the build if any Kotlin source or
+  string resource is not valid UTF-8 or contains `U+FFFD`.
+- **IR widget storm and jammer could stop immediately.** The loops checked
+  `stormJob?.isActive` / `jammerJob?.isActive` before the `launch` assignment had
+  run. They now use the coroutine's own `isActive` flag and clear the job only
+  when it still matches.
+- **IR pack install is atomic.** It unpacks into `irpack.staging`, rejects an
+  empty archive or a truncated download, deletes the temporary ZIP on every
+  path, and swaps the directory in only on success.
+
+### Tests
+
+`UsbIrCodecsTest` checks the protocol timing table (560 → `23`, 4500 → `99 02`,
+9000 → `B3 04`, 40000 → `C4 13`), dictionary ordering, carrier mangling,
+checksum, endpoint fallback and the full dongle ID list. `IrPackStoreTest`
+covers unzip, zip-slip and empty archives. `SourceEncodingTest` guards UTF-8
+encoding and the IR jammer category literal.
+
+---
+
 # Dolphy Enhanced — 3.7
 
 `versionCode 37` · `versionName 3.7-enhanced`
@@ -192,7 +254,7 @@ opened with no signals to send. It is now bundled at `assets/ir_jammer/IRjammer.
 |---|---|
 | 3.1 | 63 MB |
 | 3.2 | 51 MB |
-| 3.3 | 38 MB |
+| 3.3 | **38 MB** |
 
 Remaining: Chaquopy 13.4 MB (plugin runtime), dex 12.2 MB (R8-shrunk), ARM libs
 6.7 MB, `tv_best_remotes` + firmware assets ~5 MB.
@@ -421,11 +483,11 @@ address instead of leaving the user to guess who made the radio.
 
 ## Roadmap (next)
 
-1. **Extract the ~356 hardcoded Russian literals** from 37 Kotlin files into
-   resources — the last real blocker for full localisation. The worst offenders
-   are `IRRemotesScreen.kt` (50), `MyCamEngine.kt` and `NfcTrolls.kt` (32 each).
-   These strings ignore the language picker entirely, so this matters more than
-   any missing translation.
+1. **Extract the hardcoded Russian literals** from 36 Kotlin files into
+   resources (420 occurrences tracked by `tools/i18n/hardcoded_baseline.json`) —
+   the last real blocker for full localisation. `IRRemotesScreen.kt` is the worst
+   offender (119). These strings ignore the language picker entirely, so this
+   matters more than any missing translation.
 2. **Review the machine translations** where a wrong word is expensive: error
    dialogs, destructive-action confirmations, the consent screen. The cache in
    `tools/i18n/.mt_cache.json` makes a targeted fix cheap.
