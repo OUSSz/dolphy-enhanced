@@ -19,14 +19,37 @@ No root required for most modules.
 
 ### 16 languages, all complete
 `values/` is English (the fallback), so a partially translated locale degrades to
-English instead of Russian. **All sixteen locales now carry the full 1155 keys** —
-no screen can fall back to English for a user who picked another language. A
-searchable language picker, native language names, RTL support for Arabic, and a
-"follow the system" mode.
+English instead of Russian. **All sixteen locales carry the full 1155 string
+keys** — no missing key falls back to English for a user who picked another
+language. A searchable language picker, native language names, RTL support for
+Arabic, and a "follow the system" mode.
+
+Some hardcoded Russian strings still live in Kotlin sources and ignore the
+language picker; see the roadmap in [`docs/ENHANCED.md`](docs/ENHANCED.md).
 
 `English · Русский · Français · Español · Deutsch · Italiano · Português ·
 Türkçe · Українська · Polski · العربية · हिन्दी · Bahasa Indonesia · 中文 ·
 日本語 · 한국어`
+
+### External USB IR adapters
+Phones without a built-in IR emitter can send IR through a USB-C / USB-OTG
+adapter. Supported families:
+
+- **ZaZa Remote / Tiqiaa / Tview** — VID `0x10C4` or `0x045E`, PID `0x8468`.
+- **ElkSmart / Ocrustar D552 and D226** — VID `0x045C`, PIDs `0x0130`,
+  `0x0131`, `0x0132`, `0x0133`, `0x0134`, `0x014A`, `0x0184`, `0x0189`,
+  `0x018F`, `0x0195`, `0x02AA`.
+
+Plug the dongle in, accept the Android USB permission prompt, and wait for the
+"IR module connected" popup. Every IR screen (TV remotes, Flipper database,
+universal remotes, jammer, storm and the IR widgets) then sends through the
+dongle automatically; the built-in emitter is not required. Version 3.8 fixed
+the ElkSmart timing prescaling, pulse-dictionary ordering and handshake ACK that
+broke most real commands.
+
+If your adapter is not detected, open an issue with its vendor and product ID.
+The app logs unsupported devices under the `UsbIrManager` logcat tag as
+`vid=0x… pid=0x…`.
 
 ### Wordlists that do not blow up the phone
 - Bundled packs streamed line by line (`common`, `router_defaults`).
@@ -37,7 +60,7 @@ Türkçe · Українська · Polski · العربية · हिन्द�
   vendor+suffix) with zero APK weight.
 
 ### Card database
-A browsable reference of ~90 NFC/RFID families — MIFARE Classic/Plus/DESFire,
+A browsable reference of 90 NFC/RFID families — MIFARE Classic/Plus/DESFire,
 NTAG, ICODE, FeliCa, Calypso, EMV AIDs (Visa, Mastercard, Amex, UnionPay, JCB,
 MIR), HID iCLASS/Seos, LEGIC, City Union / T-Union transit, ePassport, hotel
 keys, and the 125 kHz credentials a phone *cannot* read. Searchable by name,
@@ -67,8 +90,8 @@ gradle assembleDebug
 ```
 
 Requires JDK 17+ and Android SDK 36. The output APK lands in
-`app/build/outputs/apk/debug/`. The repository has no Gradle wrapper yet; use a
-local Gradle 8.11+ (`gradle :app:assembleDebug`).
+`app/build/outputs/apk/debug/`. The repository has no Unix Gradle wrapper yet;
+use a local Gradle 8.11+ (`gradle :app:assembleDebug`).
 
 Release builds are signed with the debug key by default — replace
 `signingConfigs` before publishing.
@@ -87,7 +110,7 @@ plugin-examples/                        .dolphyplugin samples
 
 ## Documentation
 
-- [`CHANGELOG.md`](CHANGELOG.md) — release history from 3.0 to 3.7.
+- [`CHANGELOG.md`](CHANGELOG.md) — release history from 3.0 to 3.8.
 - [`SECURITY.md`](SECURITY.md) — data handling, permissions, plugin trust model
   and how to verify a build. Read this first if a scanner flagged the APK.
 - [`docs/ENHANCED.md`](docs/ENHANCED.md) — detailed notes for each release,

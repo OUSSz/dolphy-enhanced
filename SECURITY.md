@@ -39,7 +39,7 @@ the app removes it.
 | `NEARBY_WIFI_DEVICES`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE` | LAN discovery, Wi-Fi tools, local servers |
 | `INTERNET`, `ACCESS_NETWORK_STATE` | IR pack download, local servers, AI endpoint you choose |
 | `NFC` | read, write and emulation screens |
-| `TRANSMIT_IR` | phones with an IR blaster |
+| `TRANSMIT_IR` | phones with an IR blaster (USB IR dongles use a per-device USB permission prompt instead) |
 | `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` | Bluetooth audio modules |
 | `READ_CONTACTS` | writing a contact to an NFC tag, only after you pick one |
 | `POST_NOTIFICATIONS` | foreground-service notification for long-running servers |
@@ -92,7 +92,7 @@ read the source first — it is plain text.
 ```bash
 git clone https://github.com/cameleonnbss/dolphy-enhanced
 cd dolphy-enhanced
-gradle :app:assembleDebug        # or ./gradlew after 3.7
+gradle :app:assembleDebug        # Windows: gradlew.bat :app:assembleDebug
 sha256sum app/build/outputs/apk/debug/app-debug.apk
 ```
 
