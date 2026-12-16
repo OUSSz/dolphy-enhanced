@@ -3,6 +3,7 @@ package com.droid.dolphy
 import android.content.Context
 import android.util.Log
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -85,15 +86,44 @@ object IrPackStore {
     /**
      * Downloads and unpacks the database. Returns the number of files written.
      * Throws on network or archive errors so the caller can show a message.
+     *
+     * The archive is unpacked into a staging directory and swapped in only when
+     * it is complete and non-empty, so a failed download cannot leave a broken
+     * or half-installed pack behind.
      */
     fun install(context: Context, onProgress: (Int) -> Unit = {}): Int {
         val tmp = File(context.cacheDir, "ir-pack.zip")
-        download(PACK_URL, tmp, onProgress)
-        val written = unzip(tmp, root(context))
-        tmp.delete()
-        File(root(context), MARKER).writeText(PACK_URL)
-        Log.i(TAG, "IR pack installed: $written files")
-        return written
+        val staging = File(context.filesDir, "$DIR.staging")
+        val backup = File(context.filesDir, "$DIR.old")
+        try {
+            download(PACK_URL, tmp, onProgress)
+            if (staging.exists()) staging.deleteRecursively()
+            val written = unzip(tmp, staging)
+            if (written <= 0) {
+                staging.deleteRecursively()
+                throw IOException("IR pack archive contained no files")
+            }
+            val target = root(context)
+            if (backup.exists()) backup.deleteRecursively()
+            if (target.exists() && !target.renameTo(backup)) {
+                staging.deleteRecursively()
+                throw IOException("Could not replace the installed IR pack")
+            }
+            if (!staging.renameTo(target)) {
+                if (backup.exists()) backup.renameTo(target)
+                staging.deleteRecursively()
+                throw IOException("Could not install the IR pack")
+            }
+            backup.deleteRecursively()
+            File(target, MARKER).writeText(PACK_URL)
+            Log.i(TAG, "IR pack installed: $written files")
+            return written
+        } catch (e: Exception) {
+            staging.deleteRecursively()
+            throw e
+        } finally {
+            tmp.delete()
+        }
     }
 
     fun uninstall(context: Context) {
@@ -111,10 +141,10 @@ object IrPackStore {
             val code = connection.responseCode
             if (code !in 200..299) error("HTTP $code")
             val total = connection.contentLengthLong
+            var copied = 0L
             connection.inputStream.use { input ->
                 target.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
-                    var copied = 0L
                     while (true) {
                         val read = input.read(buffer)
                         if (read <= 0) break
@@ -124,12 +154,15 @@ object IrPackStore {
                     }
                 }
             }
+            if (total > 0 && copied != total) {
+                throw IOException("Incomplete download: $copied of $total bytes")
+            }
         } finally {
             connection.disconnect()
         }
     }
 
-    private fun unzip(zip: File, destination: File): Int {
+    internal fun unzip(zip: File, destination: File): Int {
         var count = 0
         val rootPath = destination.canonicalPath + File.separator
         ZipInputStream(zip.inputStream().buffered()).use { input ->
