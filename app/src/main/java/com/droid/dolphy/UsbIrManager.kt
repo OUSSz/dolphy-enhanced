@@ -16,8 +16,6 @@ import android.os.Build
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import java.util.PriorityQueue
-import kotlin.math.roundToInt
 
 object UsbIrManager {
     private const val TAG = "UsbIrManager"
@@ -30,11 +28,15 @@ object UsbIrManager {
     private val SUPPORTED_DONGLES = mapOf(
         (0x10C4 to 0x8468) to DongleProfile("ZaZa Remote / Tiqiaa / Tview", "legacy_bulk_st"),
         (0x045E to 0x8468) to DongleProfile("ZaZa Remote / Tiqiaa / Tview", "legacy_bulk_st"),
+        (0x045C to 0x0130) to DongleProfile("ElkSmart D552/D226", "elksmart_bulk"),
         (0x045C to 0x0131) to DongleProfile("ElkSmart D552/D226", "elksmart_bulk"),
         (0x045C to 0x0132) to DongleProfile("ElkSmart D552/D226", "elksmart_bulk"),
+        (0x045C to 0x0133) to DongleProfile("ElkSmart D552/D226", "elksmart_bulk"),
         (0x045C to 0x0134) to DongleProfile("Ocrustar / ElkSmart", "elksmart_bulk"),
         (0x045C to 0x014A) to DongleProfile("ElkSmart D552/D226", "elksmart_bulk"),
         (0x045C to 0x0184) to DongleProfile("ElkSmart D552/D226", "elksmart_bulk"),
+        (0x045C to 0x0189) to DongleProfile("ElkSmart D552/D226", "elksmart_bulk"),
+        (0x045C to 0x018F) to DongleProfile("ElkSmart D552/D226", "elksmart_bulk"),
         (0x045C to 0x0195) to DongleProfile("ElkSmart D552/D226", "elksmart_bulk"),
         (0x045C to 0x02AA) to DongleProfile("ElkSmart Old Model", "elksmart_bulk")
     )
@@ -74,8 +76,15 @@ object UsbIrManager {
                         @Suppress("DEPRECATION")
                         intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
                     }
-                    if (device != null && isSupported(device)) {
-                        checkDevice(device)
+                    if (device != null) {
+                        if (isSupported(device)) {
+                            checkDevice(device)
+                        } else {
+                            Log.i(
+                                TAG,
+                                "USB device attached but not a supported IR adapter: vid=0x${Integer.toHexString(device.vendorId)} pid=0x${Integer.toHexString(device.productId)}"
+                            )
+                        }
                     }
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
@@ -99,6 +108,11 @@ object UsbIrManager {
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     if (device != null && granted) {
                         openDevice(device)
+                    } else if (device != null) {
+                        Log.w(
+                            TAG,
+                            "USB permission denied for vid=0x${Integer.toHexString(device.vendorId)} pid=0x${Integer.toHexString(device.productId)}"
+                        )
                     }
                 }
             }
@@ -138,8 +152,12 @@ object UsbIrManager {
         }
     }
 
+    internal fun isSupportedId(vendorId: Int, productId: Int): Boolean {
+        return SUPPORTED_DONGLES.containsKey(vendorId to productId)
+    }
+
     fun isSupported(device: UsbDevice): Boolean {
-        return SUPPORTED_DONGLES.containsKey(device.vendorId to device.productId)
+        return isSupportedId(device.vendorId, device.productId)
     }
 
     fun dismissPopup(dontShowAgain: Boolean = false) {
@@ -177,6 +195,11 @@ object UsbIrManager {
     private fun openDevice(device: UsbDevice) {
         val manager = usbManager ?: return
         val profile = SUPPORTED_DONGLES[device.vendorId to device.productId] ?: return
+
+        // Release any previous session before claiming a new device.
+        if (activeDevice != null) {
+            releaseUsb()
+        }
 
         var chosenInterface: UsbInterface? = null
         var chosenOut: UsbEndpoint? = null
@@ -265,10 +288,10 @@ object UsbIrManager {
                 inEps[num] = ep
             }
         }
-        for (num in outEps.keys.intersect(inEps.keys).sorted()) {
-            return Pair(outEps[num]!!, inEps[num]!!)
-        }
-        return null
+        val pair = chooseEndpointPairNumbers(outEps.keys.toList(), inEps.keys.toList()) ?: return null
+        val out = outEps[pair.first] ?: return null
+        val input = inEps[pair.second] ?: return null
+        return Pair(out, input)
     }
 
     @Synchronized
@@ -302,294 +325,6 @@ object UsbIrManager {
             Log.e(TAG, "Error transmitting over USB", e)
             releaseUsb()
             return false
-        }
-    }
-
-    private class LegacyBulkStEncoder {
-        private var e = 1
-        private var f = 0
-
-        private fun nextE(): Int {
-            e = if (e < 0x0F) e + 1 else 0x01
-            return e
-        }
-
-        private fun nextF(): Int {
-            f = if (f < 0x7F) f + 1 else 0x01
-            return f
-        }
-
-        fun openHandshake(conn: UsbDeviceConnection, inEp: UsbEndpoint, outEp: UsbEndpoint): Boolean {
-            drain(conn, inEp, 80)
-            val frame = byteArrayOf(
-                0x02, 0x09, nextE().toByte(), 0x01, 0x01, 0x53, 0x54, nextF().toByte(), 0x53, 0x45, 0x4E
-            )
-            val sent = conn.bulkTransfer(outEp, frame, frame.size, 250)
-            drain(conn, inEp, 250)
-            return sent > 0
-        }
-
-        fun postTransmitDelayMs(pattern: IntArray): Int {
-            var totalUs = 0
-            for (v in pattern) totalUs += maxOf(0, v)
-            return maxOf(25, (totalUs / 1000) + 2)
-        }
-
-        fun encode(freqHz: Int, pattern: IntArray): List<ByteArray>? {
-            if (pattern.isEmpty()) return null
-            val normalized = pattern.map { maxOf(1, it) }.toMutableList()
-            if (normalized.size % 2 == 0) {
-                val tail = normalized.last()
-                normalized[normalized.size - 1] = if (tail > 3000) tail - 3000 else 10
-            }
-
-            val payload = mutableListOf<Byte>(0x53, 0x54, nextF().toByte(), 0x44, 0x00)
-            for (i in normalized.indices) {
-                var units = normalized[i] / 16
-                if (units <= 0) units = 1
-                val isMark = (i % 2 == 0)
-                while (units > 0) {
-                    val chunk = minOf(units, 0x7F)
-                    units -= chunk
-                    val byteVal = chunk or (if (isMark) 0x80 else 0x00)
-                    payload.add(byteVal.toByte())
-                }
-            }
-            payload.add(0x45.toByte())
-            payload.add(0x4E.toByte())
-
-            val maxPayloadPerFrame = 0x38
-            val total = maxOf(1, (payload.size + maxPayloadPerFrame - 1) / maxPayloadPerFrame)
-            val eVal = nextE().toByte()
-            val frames = mutableListOf<ByteArray>()
-            var offset = 0
-            var index = 1
-            while (offset < payload.size) {
-                val take = minOf(maxPayloadPerFrame, payload.size - offset)
-                val frame = ByteArray(take + 5)
-                frame[0] = 0x02
-                frame[1] = (take + 3).toByte()
-                frame[2] = eVal
-                frame[3] = total.toByte()
-                frame[4] = index.toByte()
-                for (j in 0 until take) {
-                    frame[5 + j] = payload[offset + j]
-                }
-                frames.add(frame)
-                offset += take
-                index++
-            }
-            return frames
-        }
-    }
-
-    private class ElkSmartBulkEncoder {
-        private var subtype: String? = null
-
-        fun openHandshake(conn: UsbDeviceConnection, inEp: UsbEndpoint, outEp: UsbEndpoint): Boolean {
-            drain(conn, inEp, 80)
-            val identify = byteArrayOf(0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte())
-            if (conn.bulkTransfer(outEp, identify, identify.size, 200) <= 0) return false
-
-            val size = maxOf(64, inEp.maxPacketSize)
-            val resp = ByteArray(size)
-            val n = conn.bulkTransfer(inEp, resp, size, 450)
-            if (n >= 6) {
-                val p0 = resp[0].toInt() and 0xFF
-                val p1 = resp[1].toInt() and 0xFF
-                val p2 = resp[2].toInt() and 0xFF
-                val p3 = resp[3].toInt() and 0xFF
-                if (p0 == 0xFC && p1 == 0xFC && p2 == 0xFC && p3 == 0xFC) {
-                    val b4 = resp[4].toInt() and 0xFF
-                    val b5 = resp[5].toInt() and 0xFF
-                    subtype = if (b4 == 0x70 && b5 == 0x01) "D552" else if (b4 == 0x02 && b5 == 0xAA) "D226" else "D552"
-                    return true
-                }
-            }
-            subtype = "D552"
-            return true
-        }
-
-        fun postTransmitDelayMs(pattern: IntArray): Int {
-            var totalUs = 0
-            for (v in pattern) totalUs += maxOf(0, v)
-            return maxOf(80, ((totalUs + 500) / 1000) + 25)
-        }
-
-        fun encode(freqHz: Int, pattern: IntArray): List<ByteArray>? {
-            if (pattern.isEmpty()) return null
-            val pulses = mutableListOf<Pair<Int, Int>>()
-            var idx = 0
-            while (idx < pattern.size) {
-                val onUs = maxOf(0, pattern[idx])
-                val offUs = if (idx + 1 < pattern.size) maxOf(0, pattern[idx + 1]) else 10000
-                pulses.add(Pair(onUs, offUs))
-                idx += 2
-            }
-
-            val raw = compressPulses(pulses)
-            val payload = if (subtype == "D226") encodeD226Payload(raw) else raw
-
-            val f = freqHz + 0x7FFFF
-            val msg = mutableListOf<Byte>()
-            msg.add(0xFF.toByte()); msg.add(0xFF.toByte()); msg.add(0xFF.toByte()); msg.add(0xFF.toByte())
-            msg.add(mangleByte(f shr 8))
-            msg.add(mangleByte(f shr 16))
-            msg.add(mangleByte(f))
-            msg.add(mangleByte(payload.size shr 8))
-            msg.add(mangleByte(payload.size))
-            for (b in payload) msg.add(b)
-
-            val frames = mutableListOf<ByteArray>()
-            var offset = 0
-            while (offset < msg.size) {
-                val chunk = minOf(62, msg.size - offset)
-                val frame = ByteArray(if (chunk == 62) 63 else chunk)
-                for (j in 0 until chunk) {
-                    frame[j] = msg[offset + j]
-                }
-                if (chunk == 62) {
-                    frame[62] = checksum62(frame)
-                }
-                frames.add(frame)
-                offset += chunk
-            }
-            return frames
-        }
-
-        private fun compressPulses(pulses: List<Pair<Int, Int>>): ByteArray {
-            if (pulses.isEmpty()) return ByteArray(0)
-            val freq = mutableMapOf<Pair<Int, Int>, Int>()
-            for (p in pulses) freq[p] = (freq[p] ?: 0) + 1
-            val sorted = freq.entries.sortedByDescending { it.value }
-            val p1 = sorted[0].key
-            val p2 = if (sorted.size > 1) sorted[1].key else p1
-
-            val out = mutableListOf<Byte>()
-            compressValueUs(p2.first, out)
-            compressValueUs(p2.second, out)
-            compressValueUs(p1.first, out)
-            compressValueUs(p1.second, out)
-            out.add(0xFF.toByte()); out.add(0xFF.toByte()); out.add(0xFF.toByte())
-
-            for (p in pulses) {
-                if (p == p1) {
-                    out.add(0x00.toByte())
-                } else if (p == p2) {
-                    out.add(0x01.toByte())
-                } else {
-                    compressValueUs(p.first, out)
-                    compressValueUs(p.second, out)
-                }
-            }
-            return out.toByteArray()
-        }
-
-        private fun compressValueUs(valueUs: Int, out: MutableList<Byte>) {
-            if (valueUs <= 2032) {
-                val q = if (valueUs <= 1) valueUs else (valueUs / 16.0f).roundToInt()
-                out.add((q and 0xFF).toByte())
-                return
-            }
-            var v = valueUs
-            while (true) {
-                var b = v and 0x7F
-                v = v ushr 7
-                if (v != 0) b = b or 0x80
-                if ((b and 0xFF) == 0xFF) b = 0xFE
-                out.add((b and 0xFF).toByte())
-                if (v == 0) break
-            }
-        }
-
-        private fun encodeD226Payload(raw: ByteArray): ByteArray {
-            if (raw.isEmpty()) return raw
-            val freq = IntArray(256)
-            for (b in raw) freq[b.toInt() and 0xFF]++
-
-            class Node(val symbol: Int?, val weight: Int, val left: Node? = null, val right: Node? = null) : Comparable<Node> {
-                override fun compareTo(other: Node): Int = this.weight.compareTo(other.weight)
-            }
-
-            val pq = PriorityQueue<Node>()
-            for (i in 0 until 256) {
-                if (freq[i] > 0) pq.add(Node(i, freq[i]))
-            }
-            if (pq.isEmpty()) return raw
-            while (pq.size > 1) {
-                val left = pq.poll()!!
-                val right = pq.poll()!!
-                pq.add(Node(null, left.weight + right.weight, left, right))
-            }
-
-            val codeMap = mutableMapOf<Int, String>()
-            fun buildCodes(n: Node, prefix: String) {
-                if (n.symbol != null) {
-                    codeMap[n.symbol] = if (prefix.isEmpty()) "0" else prefix
-                    return
-                }
-                n.left?.let { buildCodes(it, prefix + "0") }
-                n.right?.let { buildCodes(it, prefix + "1") }
-            }
-            buildCodes(pq.peek()!!, "")
-
-            val out = mutableListOf<Byte>()
-            val numCodes = codeMap.size
-            out.add(((numCodes shr 8) and 0xFF).toByte())
-            out.add((numCodes and 0xFF).toByte())
-            for ((sym, _) in codeMap.entries.sortedBy { it.key }) {
-                val w = freq[sym]
-                out.add((sym and 0xFF).toByte())
-                out.add(((w shr 8) and 0xFF).toByte())
-                out.add((w and 0xFF).toByte())
-            }
-
-            val bitStr = StringBuilder()
-            for (b in raw) {
-                bitStr.append(codeMap[b.toInt() and 0xFF] ?: "0")
-            }
-            val tailBits = bitStr.length % 8
-            if (tailBits > 0) {
-                for (k in 0 until (8 - tailBits)) bitStr.append("0")
-            }
-            out.add((tailBits and 0xFF).toByte())
-            var idx = 0
-            while (idx < bitStr.length) {
-                val b = bitStr.substring(idx, idx + 8).toInt(2)
-                out.add((b and 0xFF).toByte())
-                idx += 8
-            }
-            return out.toByteArray()
-        }
-
-        private fun mangleByte(v: Int): Byte {
-            var value = v and 0xFF
-            var reversed = 0
-            for (i in 0 until 8) {
-                reversed = (reversed shl 1) or (value and 1)
-                value = value shr 1
-            }
-            return (reversed.inv() and 0xFF).toByte()
-        }
-
-        private fun checksum62(buf: ByteArray): Byte {
-            var total = 0
-            for (i in 0 until 62) {
-                total += buf[i].toInt() and 0xFF
-            }
-            val x = (total and 0xF0) or ((total shr 8) and 0x0F)
-            return mangleByte(x)
-        }
-    }
-
-    private fun drain(conn: UsbDeviceConnection?, inEp: UsbEndpoint?, timeoutMs: Int) {
-        if (conn == null || inEp == null) return
-        val size = maxOf(64, inEp.maxPacketSize)
-        val buf = ByteArray(size)
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            val res = conn.bulkTransfer(inEp, buf, size, 15)
-            if (res <= 0) break
         }
     }
 }
