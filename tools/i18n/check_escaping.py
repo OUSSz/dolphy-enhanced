@@ -45,7 +45,7 @@ def scan(path: Path) -> list[tuple[str, int]]:
 
 def main() -> int:
     strict = "--strict" in sys.argv
-    files = sorted(RES.glob("values*/strings.xml"))
+    files = sorted(RES.glob("values*/*.xml"))
     total = 0
     for path in files:
         for key, line in scan(path):

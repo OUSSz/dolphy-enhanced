@@ -39,6 +39,136 @@ internal fun drainUsb(conn: UsbDeviceConnection?, inEp: UsbEndpoint?, timeoutMs:
 }
 
 /**
+ * Endpoints of one USB interface, split by transfer type and direction.
+ * Numbers are endpoint numbers (the low nibble of the address).
+ */
+internal data class InterfaceEndpointInfo(
+    val interfaceIndex: Int,
+    val bulkOut: List<Int> = emptyList(),
+    val bulkIn: List<Int> = emptyList(),
+    val interruptOut: List<Int> = emptyList(),
+    val interruptIn: List<Int> = emptyList()
+)
+
+internal data class EndpointCandidate(
+    val interfaceIndex: Int,
+    val outNumber: Int,
+    val inNumber: Int,
+    val bulk: Boolean
+)
+
+/**
+ * All plausible IN/OUT endpoint pairs, matching numbers first (0x01/0x81),
+ * then cross-numbered pairs (OUT 0x02 / IN 0x81).
+ */
+internal fun endpointPairs(outNumbers: List<Int>, inNumbers: List<Int>): List<Pair<Int, Int>> {
+    if (outNumbers.isEmpty() || inNumbers.isEmpty()) return emptyList()
+    val outs = outNumbers.distinct().sorted()
+    val ins = inNumbers.distinct().sorted()
+    val result = mutableListOf<Pair<Int, Int>>()
+    for (n in outs) {
+        if (n in ins) result.add(n to n)
+    }
+    for (o in outs) {
+        for (i in ins) {
+            if (o != i) result.add(o to i)
+        }
+    }
+    return result
+}
+
+/**
+ * Selection order when opening a dongle: bulk pairs on every interface first,
+ * then interrupt pairs. Some dongles expose several interfaces (CDC control +
+ * data) or use interrupt endpoints instead of bulk ones.
+ */
+internal fun rankEndpointCandidates(interfaces: List<InterfaceEndpointInfo>): List<EndpointCandidate> {
+    val bulkCandidates = mutableListOf<EndpointCandidate>()
+    val interruptCandidates = mutableListOf<EndpointCandidate>()
+    for (intf in interfaces) {
+        for ((o, i) in endpointPairs(intf.bulkOut, intf.bulkIn)) {
+            bulkCandidates.add(EndpointCandidate(intf.interfaceIndex, o, i, true))
+        }
+        for ((o, i) in endpointPairs(intf.interruptOut, intf.interruptIn)) {
+            interruptCandidates.add(EndpointCandidate(intf.interfaceIndex, o, i, false))
+        }
+    }
+    return bulkCandidates + interruptCandidates
+}
+
+/** Known USB-serial bridge chips that cannot drive an IR dongle. */
+internal fun usbSerialBridgeName(vendorId: Int, productId: Int): String? = when (vendorId to productId) {
+    0x1A86 to 0x7523 -> "CH340"
+    0x1A86 to 0x5523 -> "CH341"
+    0x10C4 to 0xEA60 -> "CP2102"
+    0x0403 to 0x6001 -> "FT232"
+    0x067B to 0x2303 -> "PL2303"
+    else -> null
+}
+
+/**
+ * True when the device exposes a vendor-defined HID interface (USB class 3,
+ * subclass other than the boot subclass 1 used by keyboards and mice).
+ */
+internal fun isVendorDefinedHid(interfaces: List<Triple<Int, Int, Int>>): Boolean {
+    val hid = interfaces.filter { it.first == 0x03 }
+    if (hid.isEmpty()) return false
+    return hid.any { it.second != 0x01 }
+}
+
+/** Reply to the ElkSmart / Ocrustar identify command (FC FC FC FC). */
+internal sealed class ElkSmartHandshakeReply {
+    data class DeviceId(val hi: Int, val lo: Int) : ElkSmartHandshakeReply()
+    data class Version(val payload: List<Int>) : ElkSmartHandshakeReply()
+}
+
+/**
+ * Finds the first FC/FA marker in a USB reply.
+ *
+ * Some dongles emit a leading detect sequence (for example the iAP2
+ * `FF 55 02 00 EE 10`) before the FC/FA reply, and some answer the hello with
+ * `FA FA FA FA <type hi> <type lo>` instead of `FC FC FC FC <type hi> <type lo>`.
+ * Both cases used to fail the handshake.
+ */
+internal fun parseElkSmartHandshakeReply(buffer: ByteArray, length: Int): ElkSmartHandshakeReply? {
+    val n = minOf(length, buffer.size)
+    var i = 0
+    while (i + 4 <= n) {
+        if (isMarkerAt(buffer, i, 0xFC)) {
+            if (i + 6 <= n) {
+                return ElkSmartHandshakeReply.DeviceId(
+                    buffer[i + 4].toInt() and 0xFF,
+                    buffer[i + 5].toInt() and 0xFF
+                )
+            }
+            return null
+        }
+        if (isMarkerAt(buffer, i, 0xFA)) {
+            val payload = (i + 4 until minOf(n, i + 16)).map { buffer[it].toInt() and 0xFF }
+            return ElkSmartHandshakeReply.Version(payload)
+        }
+        i++
+    }
+    return null
+}
+
+private fun isMarkerAt(buffer: ByteArray, offset: Int, marker: Int): Boolean {
+    val b = marker.toByte()
+    return buffer[offset] == b && buffer[offset + 1] == b && buffer[offset + 2] == b && buffer[offset + 3] == b
+}
+
+/** Chooses D552 (raw pulse compression) or D226 (Huffman) for the session. */
+internal fun resolveElkSmartSubtype(reply: ElkSmartHandshakeReply?, productId: Int): String {
+    if (reply is ElkSmartHandshakeReply.DeviceId) {
+        when (reply.hi to reply.lo) {
+            0x02 to 0xAA -> return "D226"
+            0x70 to 0x01 -> return "D552"
+        }
+    }
+    return if (productId == 0x02AA) "D226" else "D552"
+}
+
+/**
  * ZaZa / Tiqiaa / Tview dongles (VID 0x10C4 or 0x045E, PID 0x8468).
  * "ST" framed protocol: a hello frame opens the session, then RLE mark/space
  * payloads are sent in chunks.
@@ -131,36 +261,50 @@ internal class ElkSmartBulkEncoder {
     var subtype: String? = null
         private set
 
-    fun openHandshake(conn: UsbDeviceConnection, inEp: UsbEndpoint, outEp: UsbEndpoint): Boolean {
+    /** The vendor app sends one USB frame every 2 ms. */
+    val interFrameDelayMs: Int = 2
+
+    fun openHandshake(conn: UsbDeviceConnection, inEp: UsbEndpoint, outEp: UsbEndpoint, productId: Int = 0): Boolean {
         drainUsb(conn, inEp, 80)
         val identify = byteArrayOf(0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte(), 0xFC.toByte())
-        val size = maxOf(64, inEp.maxPacketSize)
+        val packet = maxOf(64, inEp.maxPacketSize)
 
-        var deviceId: Pair<Int, Int>? = null
         for (attempt in 0 until 3) {
-            if (conn.bulkTransfer(outEp, identify, identify.size, 200) <= 0) continue
-            val resp = ByteArray(size)
-            val n = conn.bulkTransfer(inEp, resp, size, 450)
-            if (n >= 6) {
-                val p0 = resp[0].toInt() and 0xFF
-                val p1 = resp[1].toInt() and 0xFF
-                val p2 = resp[2].toInt() and 0xFF
-                val p3 = resp[3].toInt() and 0xFF
-                if (p0 == 0xFC && p1 == 0xFC && p2 == 0xFC && p3 == 0xFC) {
-                    deviceId = (resp[4].toInt() and 0xFF) to (resp[5].toInt() and 0xFF)
-                    break
+            if (conn.bulkTransfer(outEp, identify, identify.size, 250) <= 0) continue
+            val buf = ByteArray(packet * 2)
+            var total = 0
+            var reply: ElkSmartHandshakeReply? = null
+            val deadline = System.currentTimeMillis() + 500
+            while (System.currentTimeMillis() < deadline && total < buf.size) {
+                val resp = ByteArray(packet)
+                val n = conn.bulkTransfer(inEp, resp, packet, 100)
+                if (n > 0) {
+                    val copy = minOf(n, buf.size - total)
+                    System.arraycopy(resp, 0, buf, total, copy)
+                    total += copy
+                    reply = parseElkSmartHandshakeReply(buf, total)
+                    if (reply != null) break
+                }
+            }
+            when (reply) {
+                is ElkSmartHandshakeReply.DeviceId -> {
+                    subtype = resolveElkSmartSubtype(reply, productId)
+                    // Protocol requires an AUTH_ACK after the device identifies itself.
+                    val ack = byteArrayOf(0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte())
+                    return conn.bulkTransfer(outEp, ack, ack.size, 250) > 0
+                }
+                is ElkSmartHandshakeReply.Version -> {
+                    // The dongle answered the hello with its version instead of an
+                    // ID. Echoing FA FA FA FA here starts an ACK loop, so just accept it.
+                    subtype = resolveElkSmartSubtype(reply, productId)
+                    return true
+                }
+                null -> {
+                    // No usable reply yet; retry the hello.
                 }
             }
         }
-        val id = deviceId ?: return false
-        subtype = when (id) {
-            0x70 to 0x01 -> "D552"
-            0x02 to 0xAA -> "D226"
-            else -> "D552"
-        }
-        // Protocol requires an AUTH_ACK after the device identifies itself.
-        val ack = byteArrayOf(0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte(), 0xFA.toByte())
-        return conn.bulkTransfer(outEp, ack, ack.size, 200) > 0
+        return false
     }
 
     fun postTransmitDelayMs(pattern: IntArray): Int {

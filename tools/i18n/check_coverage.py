@@ -46,6 +46,17 @@ def parse(path: Path) -> dict[str, str]:
     return out
 
 
+def parse_dir(folder: Path) -> dict[str, str]:
+    """Merge every values XML file of a locale (strings.xml and feature files)."""
+    out: dict[str, str] = {}
+    for path in sorted(folder.glob("*.xml")):
+        for key, value in parse(path).items():
+            if key in out:
+                print(f"  ! {folder.name}: duplicate keys [{key}]")
+            out[key] = value
+    return out
+
+
 def main(argv: list[str]) -> int:
     strict = "--strict" in argv
 
@@ -53,7 +64,7 @@ def main(argv: list[str]) -> int:
     if not base_path.exists():
         print("missing res/values/strings.xml", file=sys.stderr)
         return 1
-    base = parse(base_path)
+    base = parse_dir(RES / "values")
 
     # Keys referenced anywhere in the code.
     blob = []
@@ -75,7 +86,7 @@ def main(argv: list[str]) -> int:
     for folder in locales:
         tag = folder.name.removeprefix("values-")
         try:
-            data = parse(folder / "strings.xml")
+            data = parse_dir(folder)
         except ET.ParseError as exc:
             print(f"{tag:10} {'—':>6} {'—':>7}  XML ERROR: {exc}")
             problems += 1
@@ -117,7 +128,7 @@ def main(argv: list[str]) -> int:
         from core_translations import CORE_KEYS
         core_done = 0
         for folder in locales:
-            data = parse(folder / "strings.xml")
+            data = parse_dir(folder)
             if all(k in data for k in CORE_KEYS):
                 core_done += 1
         print(f"\ncore UI strings ({len(CORE_KEYS)} keys): complete in {core_done}/{len(locales)} locales")
