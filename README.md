@@ -19,7 +19,7 @@ No root required for most modules.
 
 ### 16 languages, all complete
 `values/` is English (the fallback), so a partially translated locale degrades to
-English instead of Russian. **All sixteen locales carry the full 1155 string
+English instead of Russian. **All sixteen locales carry the full 1162 string
 keys** — no missing key falls back to English for a user who picked another
 language. A searchable language picker, native language names, RTL support for
 Arabic, and a "follow the system" mode.
@@ -47,9 +47,18 @@ dongle automatically; the built-in emitter is not required. Version 3.8 fixed
 the ElkSmart timing prescaling, pulse-dictionary ordering and handshake ACK that
 broke most real commands.
 
-If your adapter is not detected, open an issue with its vendor and product ID.
-The app logs unsupported devices under the `UsbIrManager` logcat tag as
-`vid=0x… pid=0x…`.
+Version 3.9 makes USB IR failures visible. If you deny the USB permission, if
+Android grants it but the dongle does not answer, or if the attached device is
+an unsupported USB serial chip (CH340/CH341, CP2102, FT232, PL2303) or a
+vendor-defined HID device, Dolphy shows a dialog with the VID:PID, the reason
+and a Retry button. The handshake also accepts `FA FA FA FA` version replies,
+tries every interface and endpoint pair, and spaces ElkSmart frames by 2 ms.
+
+Generic USB-serial adapters (CH340, CP2102) cannot send IR in Dolphy: they are
+different chip families with their own serial protocol, not IR dongles. HID IR
+dongles are not supported either. If your adapter is not detected, open an issue
+with its vendor and product ID. The app logs unsupported devices under the
+`UsbIrManager` logcat tag as `vid=0x… pid=0x…`.
 
 ### Wordlists that do not blow up the phone
 - Bundled packs streamed line by line (`common`, `router_defaults`).
@@ -110,7 +119,7 @@ plugin-examples/                        .dolphyplugin samples
 
 ## Documentation
 
-- [`CHANGELOG.md`](CHANGELOG.md) — release history from 3.0 to 3.8.
+- [`CHANGELOG.md`](CHANGELOG.md) — release history from 3.0 to 3.9.
 - [`SECURITY.md`](SECURITY.md) — data handling, permissions, plugin trust model
   and how to verify a build. Read this first if a scanner flagged the APK.
 - [`docs/ENHANCED.md`](docs/ENHANCED.md) — detailed notes for each release,

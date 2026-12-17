@@ -2,7 +2,52 @@
 
 All notable changes to Dolphy Enhanced are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and the project uses `versionCode = MAJOR * 10 + MINOR` (`3.8` → `38`).
+and the project uses `versionCode = MAJOR * 10 + MINOR` (`3.9` → `39`).
+
+## [3.9] — 2026-12-17
+
+### Fixed
+
+- **USB IR: permission granted, then nothing (#8).** After Android's USB
+  permission dialog, every failure path in `UsbIrManager` returned silently, so
+  a supported dongle that could not be opened showed no popup and sent no
+  signal. The manager now tells the user what happened:
+  - a denied permission shows a dialog with the dongle VID:PID and a Retry
+    button, and the permission prompt is not reopened on every resume;
+  - a granted permission that still fails to open shows the reason (no usable
+    endpoints, Android could not open the device, interface claim failed, or
+    no handshake reply) with a Retry button;
+  - USB serial chips (CH340/CH341, CP2102, FT232, PL2303) and vendor-defined
+    HID devices show that they are not supported IR adapters.
+- **ElkSmart / Ocrustar handshake was too strict.** It now scans the reply for
+  the marker instead of requiring it at byte 0 (some dongles emit a leading
+  iAP2 detect sequence), accepts a `FA FA FA FA <version>` reply without
+  echoing `FA` back (which caused an ACK loop), reads until the reply arrives
+  instead of a single 450 ms transfer, and falls back to the USB PID for the
+  D552/D226 subtype.
+- **Interface and endpoint selection.** Opening a dongle now tries every
+  interface and endpoint pair, bulk pairs first on all interfaces and then
+  interrupt pairs, including cross-numbered OUT/IN pairs. Previously only the
+  first interface with any IN+OUT pair was tried.
+- **USB I/O no longer blocks the UI thread.** Opening and the handshake run on
+  a dedicated background thread. ElkSmart frames are spaced by 2 ms like the
+  vendor app, and the IN endpoint is drained after sending.
+
+### Added
+
+- `UsbIrManagerLogicTest`: handshake reply parsing (device ID, `FA` version,
+  leading noise, short replies), subtype fallback, endpoint pair ordering,
+  candidate ranking, serial bridge/HID classification, frame delay and the
+  permission gate (ask once, stop after denial, reset on retry/attach/detach).
+- Seven new strings for the USB IR problem dialogs, translated in all 16
+  locales (1162 keys each). The i18n coverage and escaping checks now read
+  every XML file in each `values*` folder.
+
+### Changed
+
+- Version `3.9-enhanced` (`versionCode 39`).
+- README documents the new USB IR error messages and the unsupported
+  serial/HID adapters.
 
 ## [3.8] — 2026-12-16
 
