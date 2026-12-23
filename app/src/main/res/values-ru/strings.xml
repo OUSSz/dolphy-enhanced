@@ -1135,6 +1135,10 @@
     <string name="consent_exit">Выход</string>
     <string name="settings_consent_row">Условия использования</string>
     <string name="functions_search_hint">Поиск функции</string>
+    <string name="functions_favourites_title">Избранное</string>
+    <string name="functions_recent_title">Недавние</string>
+    <string name="functions_add_favourite">В избранное</string>
+    <string name="functions_remove_favourite">Убрать из избранного</string>
     <string name="ir_flipper_extra_tv">телевизоры</string>
     <string name="ble_spam_title">BLE Спам</string>
     <string name="ble_spam_desc">Спам запросами сопряжения Apple, Android, Windows и Samsung</string>

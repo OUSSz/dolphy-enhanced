@@ -6128,9 +6128,41 @@ class SpamViewModel(private val application: Application) : AndroidViewModel(app
         }
     }
 
+    /**
+     * Favourite tools, starred from the Functions screen. Unlike pins (max 4,
+     * shown as large tiles), favourites are uncapped and render as their own
+     * section at the top of the Functions screen, in the order starred.
+     * Stored like the pinned list: one comma-joined string.
+     */
+    private val _favouriteCardRoutes = MutableStateFlow(
+        FunctionsFavourites.parseStoredRoutes(prefs.getString("favourite_card_routes_list", ""))
+    )
+    val favouriteCardRoutes: StateFlow<List<String>> = _favouriteCardRoutes
+
+    fun toggleFavouriteCard(route: String) {
+        val updated = FunctionsFavourites.toggleFavourite(_favouriteCardRoutes.value, route)
+        prefs.edit { putString("favourite_card_routes_list", FunctionsFavourites.serialiseRoutes(updated)) }
+        _favouriteCardRoutes.value = updated
+    }
+
+    /**
+     * Last-used tools, most recent first, capped at [FunctionsFavourites.MAX_RECENT].
+     * Updated by [recordCardUsage] on every tool open, so the Recent section
+     * on the Functions screen always reflects real use.
+     */
+    private val _recentCardRoutes = MutableStateFlow(
+        FunctionsFavourites.parseStoredRoutes(prefs.getString("recent_card_routes_list", ""))
+    )
+    val recentCardRoutes: StateFlow<List<String>> = _recentCardRoutes
+
     fun recordCardUsage(route: String) {
         val count = prefs.getInt("card_usage_$route", 0)
         prefs.edit { putInt("card_usage_$route", count + 1) }
+        val updated = FunctionsFavourites.addRecent(_recentCardRoutes.value, route)
+        if (updated != _recentCardRoutes.value) {
+            prefs.edit { putString("recent_card_routes_list", FunctionsFavourites.serialiseRoutes(updated)) }
+            _recentCardRoutes.value = updated
+        }
     }
 
     fun getCardUsage(route: String): Int {
