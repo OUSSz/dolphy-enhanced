@@ -113,7 +113,7 @@ class QrAudioSpooferViewModel(application: Application) : AndroidViewModel(appli
                 }
             } catch (e: Exception) {
                 launch(Dispatchers.Main) {
-                    _logs.value = (listOf(str(R.string.qr_spoof_import_html_error, e.message)) + _logs.value).take(80)
+                    _logs.value = (listOf(str(R.string.qr_spoof_import_html_error, e.message ?: "")) + _logs.value).take(80)
                 }
             }
         }
@@ -147,7 +147,7 @@ class QrAudioSpooferViewModel(application: Application) : AndroidViewModel(appli
                 }
             } catch (e: Exception) {
                 launch(Dispatchers.Main) {
-                    _logs.value = (listOf(str(R.string.qr_spoof_audio_error, e.message)) + _logs.value).take(50)
+                    _logs.value = (listOf(str(R.string.qr_spoof_audio_error, e.message ?: "")) + _logs.value).take(50)
                 }
             }
         }
@@ -268,7 +268,7 @@ class QrAudioSpooferViewModel(application: Application) : AndroidViewModel(appli
                 throw e
             } catch (e: Exception) {
                 launch(Dispatchers.Main) {
-                    _logs.value = (listOf(str(R.string.qr_spoof_error, e.message)) + _logs.value).take(80)
+                    _logs.value = (listOf(str(R.string.qr_spoof_error, e.message ?: "")) + _logs.value).take(80)
                     _isStarted.value = false
                 }
             }

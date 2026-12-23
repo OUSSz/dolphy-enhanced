@@ -166,7 +166,7 @@ class KtorServerManager(private val context: Context) {
                     intercept(ApplicationCallPipeline.Call) {
                         val remoteHost = call.request.local.remoteHost
                         if (!isLocalClient(remoteHost)) {
-                            log(context.getString(R.string.qr_server_log_rejected_external, remoteHost))
+                            log(this@KtorServerManager.context.getString(R.string.qr_server_log_rejected_external, remoteHost))
                             call.respondText(
                                 "Local network only",
                                 ContentType.Text.Plain,

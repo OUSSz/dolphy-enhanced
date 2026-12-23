@@ -480,12 +480,13 @@ fun QrAudioSpooferScreen(
 
     var expanded by remember { mutableStateOf(false) }
     val customHtmlName by viewModel.customHtmlName.collectAsState()
+    val htmlName = customHtmlName
     val pages = listOf(
         "dolphy" to "Dolphy (Default)",
         "wifi" to "Free WiFi",
         "error" to "Error (Chrome style)",
         "vpn" to "VPN Service",
-        "custom_html" to if (customHtmlName != null) stringResource(R.string.qr_import_html_name, customHtmlName) else stringResource(R.string.qr_import_html),
+        "custom_html" to if (htmlName != null) stringResource(R.string.qr_import_html_name, htmlName) else stringResource(R.string.qr_import_html),
     )
     val isCustomHtml = pageType == "custom_html"
 
