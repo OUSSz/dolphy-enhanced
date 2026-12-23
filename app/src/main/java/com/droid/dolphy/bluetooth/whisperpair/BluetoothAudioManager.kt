@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.droid.dolphy.R
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -166,7 +167,7 @@ class BluetoothAudioManager(private val context: Context) {
             }
 
             if (device.bondState != BluetoothDevice.BOND_BONDED) {
-                onStateChange(AudioState.Error("Устройство не сопряжено"))
+                onStateChange(AudioState.Error(context.getString(R.string.whisperpair_device_not_paired)))
                 return
             }
 

@@ -21,12 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.droid.dolphy.MaterialBackground
+import com.droid.dolphy.R
 import com.droid.dolphy.SectionTopBar
 import kotlinx.datetime.Clock
 import java.text.SimpleDateFormat
@@ -138,7 +140,7 @@ fun GlobalChatScreen(navController: NavController) {
                 OutlinedTextField(
                     value = messageText,
                     onValueChange = { messageText = it },
-                    placeholder = { Text("Введите сообщение") },
+                    placeholder = { Text(stringResource(R.string.chat_enter_message)) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(24.dp),
                     colors = TextFieldDefaults.colors(
@@ -168,7 +170,7 @@ fun GlobalChatScreen(navController: NavController) {
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Отправить",
+                        contentDescription = stringResource(R.string.chat_send),
                         tint = Color.White
                     )
                 }

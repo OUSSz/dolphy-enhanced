@@ -82,10 +82,7 @@ import com.droid.dolphy.R
 
 private enum class Screen { Scanner, Paired, Recordings, Tws }
 
-private data class TwsTarget(val name: String?, val address: String, val rssi: Int) {
-    val displayName: String
-        get() = name ?: "Неизвестное устройство"
-}
+private data class TwsTarget(val name: String?, val address: String, val rssi: Int)
 
 data class AudioConnectionState(
     val isConnected: Boolean = false,
@@ -430,7 +427,7 @@ private fun ScannerTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                device.displayName,
+                                device.name ?: stringResource(R.string.whisperpair_unknown_device),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
@@ -495,7 +492,7 @@ private fun PairedTab(
                 items(devices, key = { it.address }) { device ->
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                            Text(device.displayName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                            Text(device.name ?: stringResource(R.string.whisperpair_unknown_device), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                             Text(device.address, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                             audioStates[device.address]?.message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
                             exploitResults[device.address]?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
@@ -683,7 +680,7 @@ private fun TwsTab(
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Text(
-                            device.displayName,
+                            device.name ?: stringResource(R.string.whisperpair_unknown_device),
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,

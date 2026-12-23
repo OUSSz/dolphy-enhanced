@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,7 @@ import com.droid.dolphy.MaterialCard
 import com.droid.dolphy.MaterialTabRow
 import com.droid.dolphy.SectionTopBar
 import com.droid.dolphy.WavyCircularProgressIndicator
+import com.droid.dolphy.R
 import com.droid.dolphy.getSegmentedShape
 import com.droid.dolphy.plugin.PluginIcons
 import com.droid.dolphy.plugin.model.UiNode
@@ -672,7 +674,7 @@ fun PluginUiRenderer(
                     buttons = node.buttons.ifEmpty {
                         listOf(
                             UiNode.DialogButton(node.confirmText, "filled", node.onConfirmId),
-                            UiNode.DialogButton(node.dismissText, "text", node.onDismissId),
+                            UiNode.DialogButton(node.dismissText.ifBlank { stringResource(R.string.cancel) }, "text", node.onDismissId),
                         )
                     },
                     cancelable = node.cancelable,

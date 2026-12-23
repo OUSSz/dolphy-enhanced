@@ -52,13 +52,13 @@ class FlipperWidgetProvider : AppWidgetProvider() {
 
         private val mainItems = listOf("BLE", "IR")
 
-        private val irMenuItems = listOf(
-            "Ун. ТВ",
-            "Ун. Audio",
-            "Ун. AC",
-            "Ун. Proj",
-            "ИК шторм",
-            "ИК глушилка"
+        private fun irMenuItems(context: Context) = listOf(
+            context.getString(R.string.widget_ir_univ_tv),
+            context.getString(R.string.widget_ir_univ_audio),
+            context.getString(R.string.widget_ir_univ_ac),
+            context.getString(R.string.widget_ir_univ_projector),
+            context.getString(R.string.widget_ir_storm),
+            context.getString(R.string.ir_jammer)
         )
 
         private val bleSections = listOf(BleSection.IOS, BleSection.SAMSUNG, BleSection.ANDROID, BleSection.WINDOWS)
@@ -159,9 +159,9 @@ class FlipperWidgetProvider : AppWidgetProvider() {
                 )
 
                 if (screen == WidgetScreen.IR && irMode == IrMode.MENU) {
-                    views.setTextViewText(R.id.ir_header_title, "IR меню")
+                    views.setTextViewText(R.id.ir_header_title, context.getString(R.string.widget_ir_menu))
                     irIds.forEachIndexed { i, viewId ->
-                        val label = irMenuItems.getOrNull(i).orEmpty()
+                        val label = irMenuItems(context).getOrNull(i).orEmpty()
                         views.setTextViewText(viewId, label)
                         views.setViewVisibility(viewId, android.view.View.VISIBLE)
                         val isSelected = index == i
@@ -176,10 +176,10 @@ class FlipperWidgetProvider : AppWidgetProvider() {
                     }
                 } else if (screen == WidgetScreen.IR) {
                     val title = when (irCategory) {
-                        UniversalCategory.TV -> "Ун. ТВ"
-                        UniversalCategory.AUDIO -> "Ун. Audio"
-                        UniversalCategory.AC -> "Ун. AC"
-                        UniversalCategory.PROJECTOR -> "Ун. Proj"
+                        UniversalCategory.TV -> context.getString(R.string.widget_ir_univ_tv)
+                        UniversalCategory.AUDIO -> context.getString(R.string.widget_ir_univ_audio)
+                        UniversalCategory.AC -> context.getString(R.string.widget_ir_univ_ac)
+                        UniversalCategory.PROJECTOR -> context.getString(R.string.widget_ir_univ_projector)
                     }
                     views.setTextViewText(R.id.ir_header_title, title)
                     val actions = actionsForCategory(irCategory)
@@ -235,7 +235,7 @@ class FlipperWidgetProvider : AppWidgetProvider() {
 
             when (action) {
                 ACTION_UP -> index = moveUp(screen, irMode, index)
-                ACTION_DOWN -> index = moveDown(screen, irMode, irCategory, index)
+                ACTION_DOWN -> index = moveDown(context, screen, irMode, irCategory, index)
                 ACTION_LEFT -> index = moveLeft(screen, irMode, index)
                 ACTION_RIGHT -> index = moveRight(screen, irMode, index)
                 ACTION_BACK -> {
@@ -305,10 +305,10 @@ class FlipperWidgetProvider : AppWidgetProvider() {
             WidgetScreen.BLE -> if (index >= 2) index - 2 else index
         }
 
-        private fun moveDown(screen: WidgetScreen, irMode: IrMode, irCategory: UniversalCategory, index: Int): Int = when (screen) {
+        private fun moveDown(context: Context, screen: WidgetScreen, irMode: IrMode, irCategory: UniversalCategory, index: Int): Int = when (screen) {
             WidgetScreen.MAIN -> (index + 1).coerceAtMost(mainItems.lastIndex)
             WidgetScreen.IR -> {
-                val max = if (irMode == IrMode.MENU) irMenuItems.lastIndex else actionsForCategory(irCategory).lastIndex
+                val max = if (irMode == IrMode.MENU) irMenuItems(context).lastIndex else actionsForCategory(irCategory).lastIndex
                 (index + 1).coerceAtMost(max)
             }
             WidgetScreen.BLE -> if (index <= 1) index + 2 else index

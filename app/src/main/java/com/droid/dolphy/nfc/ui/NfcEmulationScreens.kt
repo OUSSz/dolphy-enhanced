@@ -451,7 +451,7 @@ private fun EmulationTopBar(
             DolphyIconButton(onClick = onToggleEditMode) {
                 Icon(
                     imageVector = Icons.Filled.Edit,
-                    contentDescription = if (editMode) "Выйти из режима редактирования" else "Редактировать"
+                    contentDescription = if (editMode) stringResource(R.string.nfc_exit_edit_mode) else stringResource(R.string.nfc_edit)
                 )
             }
             if (editMode) {

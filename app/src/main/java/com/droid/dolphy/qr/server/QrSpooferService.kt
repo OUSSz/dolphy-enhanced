@@ -1,5 +1,7 @@
 package com.droid.dolphy.qr.server
 
+import com.droid.dolphy.R
+
 import android.app.*
 import android.content.Context
 import android.content.Intent
@@ -67,7 +69,7 @@ class QrSpooferService : Service() {
 
         return NotificationCompat.Builder(this, "qr_spoofer_channel")
             .setContentTitle("Dolphy Spoofer")
-            .setContentText("Сервер активен в фоновом режиме")
+            .setContentText(getString(R.string.qr_spoofer_active))
             .setSmallIcon(android.R.drawable.stat_sys_headset)
             .setOngoing(true)
             .setContentIntent(mainPendingIntent)
