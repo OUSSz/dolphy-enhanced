@@ -1,18 +1,20 @@
 package com.droid.dolphy.nfc
 
+import android.content.Context
 import android.content.Intent
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.IsoDep
 import android.nfc.tech.Ndef
 import android.nfc.tech.NfcA
+import com.droid.dolphy.R
 import com.droid.dolphy.nfc.db.NfcScanEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
 object NfcTagAnalyzer {
-    suspend fun analyzeIntent(intent: Intent): NfcScanEntity? = withContext(Dispatchers.IO) {
+    suspend fun analyzeIntent(context: Context, intent: Intent): NfcScanEntity? = withContext(Dispatchers.IO) {
         val action = intent.action ?: return@withContext null
         if (
             action != NfcAdapter.ACTION_TAG_DISCOVERED &&
@@ -41,7 +43,7 @@ object NfcTagAnalyzer {
                 maxSizeBytes = runCatching { ndef.maxSize }.getOrNull()
                 val msg = runCatching { ndef.ndefMessage ?: ndef.cachedNdefMessage }.getOrNull()
                 if(msg != null) {
-                    val summary = summarizeNdef(msg)
+                    val summary = summarizeNdef(context, msg)
                     ndefRecordType = summary.recordType
                     ndefContent = summary.content
                     ndefHex = summary.rawHex
@@ -55,7 +57,7 @@ object NfcTagAnalyzer {
 
         val ntag = detectNtag21x(tag)
         val isReadOnly = writable?.not()
-        val emv = detectEmv(tag)
+        val emv = detectEmv(context, tag)
 
         val (type, emvDetected, emvInfo) = if(emv != null) {
             Triple("EMV Contactless", true, emv)
@@ -64,7 +66,7 @@ object NfcTagAnalyzer {
         } else if(techSimple.contains("IsoDep")) {
             Triple("NFC Type 4 Tag", false, null)
         } else {
-            Triple("Метка", false, null)
+            Triple(context.getString(R.string.nfc_tag), false, null)
         }
 
         val (passwordSupported, passwordEnabled) = if(ntag != null) {
@@ -78,15 +80,15 @@ object NfcTagAnalyzer {
             if(ntag != null) {
                 append("NTAG: ${ntag.name}")
             } else {
-                append("Тип метки: неизвестно")
+                append(context.getString(R.string.nfc_verdict_unknown_type))
             }
 
             if(isReadOnly == true) append(" • Read-only")
             if(passwordSupported == true) {
                 when(passwordEnabled) {
-                    true -> append(" • Password: включено")
-                    false -> append(" • Password: выключено")
-                    null -> append(" • Password: неизвестно")
+                    true -> append(" • " + context.getString(R.string.nfc_password_enabled))
+                    false -> append(" • " + context.getString(R.string.nfc_password_disabled))
+                    null -> append(" • " + context.getString(R.string.nfc_password_unknown))
                 }
             }
             if(emvDetected) append(" • EMV")
@@ -162,7 +164,7 @@ object NfcTagAnalyzer {
         }
     }
 
-    private fun detectEmv(tag: Tag): String? {
+    private fun detectEmv(context: Context, tag: Tag): String? {
         val isoDep = IsoDep.get(tag) ?: return null
         return try {
             isoDep.connect()
@@ -187,16 +189,16 @@ object NfcTagAnalyzer {
                 val paymentSystem = detectPaymentSystem(aids, appLabels)
 
                 return buildString {
-                    appendLine("Тип: EMV Contactless")
-                    appendLine("Стандарт: ISO 14443-4")
-                    appendLine("Поддержка APDU: Да")
-                    appendLine("Платежная система: ${paymentSystem ?: "Не определена"}")
-                    appendLine("Приложений на карте: ${aids.size}")
+                    appendLine(context.getString(R.string.nfc_emv_type))
+                    appendLine(context.getString(R.string.nfc_emv_standard))
+                    appendLine(context.getString(R.string.nfc_emv_apdu))
+                    appendLine(context.getString(R.string.nfc_emv_payment_system, paymentSystem ?: context.getString(R.string.nfc_emv_payment_unknown)))
+                    appendLine(context.getString(R.string.nfc_emv_apps_count, aids.size))
                     appendLine("AID: ${if(aids.isNotEmpty()) aids.joinToString(", ") else "—"}")
                     append("PPSE: 2PAY.SYS.DDF01")
                     if(appLabels.isNotEmpty()) {
                         appendLine()
-                        append("Метка приложения: ${appLabels.joinToString(", ")}")
+                        append(context.getString(R.string.nfc_emv_app_label, appLabels.joinToString(", ")))
                     }
                 }
             }

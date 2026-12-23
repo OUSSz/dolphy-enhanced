@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import com.chaquo.python.PyObject
+import com.droid.dolphy.R
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import com.droid.dolphy.plugin.PluginRegistry
@@ -103,7 +104,7 @@ class PythonPluginSession(
 
     override fun renderScreen(screenId: String): UiNode {
         return synchronized(this) {
-            val session = pythonSession ?: return@synchronized errorNode(lastError ?: "Плагин не запущен")
+            val session = pythonSession ?: return@synchronized errorNode(lastError ?: appContext.getString(R.string.plugin_py_not_started))
             try {
                 val stateJson = JSONObject(state as Map<*, *>).toString()
                 val raw = session.callAttr("render", screenId, stateJson).toString()
@@ -111,7 +112,7 @@ class PythonPluginSession(
             } catch (t: Throwable) {
                 lastError = t.message ?: t.javaClass.simpleName
                 Log.e(TAG, "Python plugin ${manifest.id} render failed", t)
-                errorNode(lastError ?: "Ошибка Python")
+                errorNode(lastError ?: appContext.getString(R.string.plugin_py_error))
             }
         }
     }
@@ -188,7 +189,7 @@ class PythonPluginSession(
 
     private fun errorNode(message: String): UiNode = UiNode.Column(
         children = listOf(
-            UiNode.Text("Ошибка плагина", "headlineSmall"),
+            UiNode.Text(appContext.getString(R.string.plugin_error_title), "headlineSmall"),
             UiNode.Spacer(8f),
             UiNode.Text(message, "bodyMedium"),
         ),

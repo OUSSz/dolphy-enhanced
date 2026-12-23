@@ -166,7 +166,7 @@ class BluetoothAudioManager(private val context: Context) {
             }
 
             if (device.bondState != BluetoothDevice.BOND_BONDED) {
-                onStateChange(AudioState.Error("Устройство не сопряжено"))
+                onStateChange(AudioState.Error(context.getString(R.string.whisperpair_device_not_paired)))
                 return
             }
 

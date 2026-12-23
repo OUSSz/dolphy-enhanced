@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import com.droid.dolphy.BleSection
+import com.droid.dolphy.R
 import com.droid.dolphy.BleSpamRuntime
 import com.droid.dolphy.ContinuityMode
 import com.droid.dolphy.ContinuityType
@@ -200,7 +201,7 @@ class JsPluginSession(
         synchronized(this) {
             val sc = scope
             if (!started || sc == null) {
-                return errorNode(lastError ?: "Плагин не загружен")
+                return errorNode(lastError ?: appContext.getString(R.string.plugin_js_not_loaded))
             }
             return try {
                 withRhino { cx, _ ->
@@ -220,7 +221,7 @@ class JsPluginSession(
                             if (main is org.mozilla.javascript.Function) {
                                 main.call(cx, sc, sc, arrayOf(ui, api, stateObj))
                             } else {
-                                return@withRhino errorNode("Функция $fnName / screen_main не найдена")
+                                return@withRhino errorNode(appContext.getString(R.string.plugin_js_function_missing, fnName))
                             }
                         }
                     }
@@ -228,7 +229,7 @@ class JsPluginSession(
                     if (node is UiNode.Empty || (node is UiNode.Scaffold && node.content is UiNode.Empty)) {
                         Log.w(TAG, "render produced empty tree for ${manifest.id}/$screenId")
                         if (lastError != null) errorNode(lastError!!)
-                        else errorNode("Пустой UI (проверьте return ui.scaffold({ content: ... }))")
+                        else errorNode(appContext.getString(R.string.plugin_js_empty_ui))
                     } else {
                         lastError = null
                         node

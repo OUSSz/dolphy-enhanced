@@ -1238,7 +1238,7 @@ fun IRFlipperHome(navController: NavController) {
         Triple(Icons.Default.FolderOpen, userRemotesTitle, "other/user_ir_remotes"),
     )
     val catRows = buildList {
-        add(Triple(Icons.Default.Tv, "Телевизоры", "other/ir_tv_home"))
+        add(Triple(Icons.Default.Tv, stringResource(R.string.ir_tvs), "other/ir_tv_home"))
         categories!!.forEach { catId ->
             add(
                 Triple(
@@ -4051,8 +4051,7 @@ fun IRJammerScreen(navController: NavController? = null) {
                                             }
                                             withContext(Dispatchers.Main) {
                                                 sentCommands = index + 1
-                                                statusMessage = context.getString(R.string.ir_jammer_sending_signals) +
-                                                    " · цикл $cycle"
+                                                statusMessage = context.getString(R.string.ir_jammer_sending_cycle, cycle)
                                             }
                                             delay(8)
                                         }
