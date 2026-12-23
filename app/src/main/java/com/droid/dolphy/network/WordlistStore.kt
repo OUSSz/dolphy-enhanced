@@ -164,7 +164,7 @@ class WordlistStore(private val context: Context) {
         val seen = HashSet<String>(4096)
         return sequence {
             for (id in ids) {
-                for (password in sequenceOf(id)) {
+                for (password in sequence(id)) {
                     if (password.length < minLength) continue
                     if (seen.add(password)) yield(password)
                 }
