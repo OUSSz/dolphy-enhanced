@@ -1,6 +1,6 @@
 package com.droid.dolphy.network
 
-import android.test.mock.MockContext
+import com.droid.dolphy.FakeContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -21,8 +21,9 @@ import org.junit.Test
  *  - the paths that never touch the filesystem: [WordlistStore.bundledPacks],
  *    [WordlistStore.bundledSequence], [WordlistStore.sequence] for the
  *    generated pack, [WordlistStore.combinedSequence] and
- *    [WordlistStore.countFor], driven through a [MockContext] whose Android
- *    calls return the unit-test defaults (null assets / files dir). The
+ *    [WordlistStore.countFor], driven through a [FakeContext] whose assets
+ *    throw (so the asset-missing branches return empty results) and whose
+ *    files dir is a fresh temp dir (so no index exists). The
  *    asset-missing and index-missing branches must return empty results,
  *    never crash.
  *
@@ -31,7 +32,7 @@ import org.junit.Test
  */
 class WordlistStoreTest {
 
-    private val store = WordlistStore(MockContext())
+    private val store = WordlistStore(FakeContext())
 
     // ------------------------------------------------------------------
     // normalise
