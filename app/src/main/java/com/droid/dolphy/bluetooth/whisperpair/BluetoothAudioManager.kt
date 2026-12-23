@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.droid.dolphy.R
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream

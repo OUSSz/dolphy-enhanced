@@ -3,6 +3,7 @@ package com.droid.dolphy.network
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.util.Log
+import com.droid.dolphy.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

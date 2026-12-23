@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.droid.dolphy.MaterialBackground
+import com.droid.dolphy.R
 import com.droid.dolphy.SectionTopBar
 import kotlinx.datetime.Clock
 import java.text.SimpleDateFormat
