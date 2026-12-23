@@ -26,7 +26,9 @@ import java.nio.file.Files
  *  - [getContentResolver] throws: no tested path needs it; failing loudly
  *    beats silently returning null if one ever does.
  *  - [bindService] returns false: the one abstract member the compiler
- *    demanded beyond the three above (CI run #6).
+ *    demanded beyond the three above (CI run #6). Its parameters must be
+ *    non-null (`Intent`, `ServiceConnection`) to match the framework
+ *    declaration — nullable types do not override it (CI runs #8/#9).
  *
  * Do NOT pre-emptively stub the rest of [Context]'s abstract members: CI
  * run #8 proved the SDK's `Context` differs from the local android.jar —
@@ -45,5 +47,5 @@ class FakeContext : Context() {
     override fun getContentResolver(): ContentResolver =
         throw UnsupportedOperationException("FakeContext has no ContentResolver")
 
-    override fun bindService(service: Intent?, conn: ServiceConnection?, flags: Int): Boolean = false
+    override fun bindService(service: Intent, conn: ServiceConnection, flags: Int): Boolean = false
 }
