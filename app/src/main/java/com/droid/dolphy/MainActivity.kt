@@ -384,6 +384,49 @@ fun DolphyTheme(
     }
 }
 
+/**
+ * Re-applies the [DolphyTheme] colour scheme with a per-section seed colour,
+ * so every screen of one section (IR, Bluetooth, NFC, ...) shares its own
+ * accent while the rest of the app keeps the global one.
+ *
+ * Only the colour scheme (plus the typography/motion the scheme needs) is
+ * re-provided. Density, fonts scale and the expressive locals still come
+ * from the outer [DolphyTheme], so nesting never double-applies uiScale.
+ * When adaptive colour is on, the section seed is ignored and the dynamic
+ * wallpaper scheme is used, exactly like the global theme.
+ */
+@Composable
+private fun SectionTheme(
+    accentColor: Color,
+    darkTheme: Boolean,
+    isAdaptiveColor: Boolean,
+    useFlipperFont: Boolean,
+    flipperFontScale: Float,
+    expressiveEnabled: Boolean,
+    content: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+
+    val sectionScheme = if (isAdaptiveColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else remember(accentColor, darkTheme) {
+        googleExpressiveColorScheme(accentColor, darkTheme)
+    }
+
+    val typography = if (expressiveEnabled) {
+        buildExpressiveTypography(useFlipperFont = useFlipperFont, fontScale = flipperFontScale)
+    } else {
+        buildAppTypography(useFlipperFont = useFlipperFont, fontScale = flipperFontScale)
+    }
+
+    MaterialExpressiveTheme(
+        colorScheme = sectionScheme,
+        typography = typography,
+        motionScheme = MotionScheme.expressive(),
+        content = content
+    )
+}
+
 private fun googleExpressiveColorScheme(seedColor: Color, darkTheme: Boolean): ColorScheme {
     val scheme = SchemeTonalSpot(Hct.fromInt(seedColor.toArgb()), darkTheme, 0.0)
     val colors = MaterialDynamicColors()
@@ -960,6 +1003,19 @@ fun MainScaffold(
     val navBackStackEntry by screenNavController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route.orEmpty()
+
+    // Per-section accent (item 15): the seed colour for the current section,
+    // resolved from the saved per-section overrides, falling back to the
+    // global accent when a section has no override.
+    val seedAccentColor by spamViewModel.accentColor.collectAsState()
+    val sectionAdaptiveColor by spamViewModel.isAdaptiveColor.collectAsState()
+    val sectionAccents by spamViewModel.sectionAccents.collectAsState()
+    val sectionFlipperFontEnabled by spamViewModel.flipperFontEnabled.collectAsState()
+    val sectionFlipperFontScale by spamViewModel.flipperFontScale.collectAsState()
+    val currentSection = themeSectionForRoute(currentRoute)
+    val sectionAccent = Color(
+        ThemePresets.resolveSectionAccent(currentSection, sectionAccents, seedAccentColor.toArgb())
+    )
     val visibleRoute = currentRoute.ifEmpty { "bluetooth" }
     val sectionTopBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val appStyleMode by spamViewModel.appStyleMode.collectAsState()
@@ -1015,6 +1071,17 @@ fun MainScaffold(
         LocalLiquidGlassBackdrop provides controlsBackdrop,
         LocalLiquidGlassContentBackdrop provides null,
         LocalSectionTopBarScrollBehavior provides null,
+    ) {
+    // Per-section accent (item 15): everything inside the scaffold — the
+    // section screens, the section top bar and the bottom bar — is themed
+    // with the current section's accent colour.
+    SectionTheme(
+        accentColor = sectionAccent,
+        darkTheme = isDarkTheme,
+        isAdaptiveColor = sectionAdaptiveColor,
+        useFlipperFont = sectionFlipperFontEnabled,
+        flipperFontScale = sectionFlipperFontScale,
+        expressiveEnabled = expressiveEnabled,
     ) {
     Box(
         modifier = Modifier
@@ -1470,6 +1537,7 @@ fun MainScaffold(
                 }
             )
         }
+    }
     }
     }
 }
@@ -4307,18 +4375,56 @@ fun BleSectionScreen(section: BleSection, onBack: () -> Unit) {
     }
 }
 
+/** Which colour the RGB picker in [AccentColorScreen] edits: the global accent or one section's accent. */
+private sealed interface ThemeColorTarget {
+    data object Global : ThemeColorTarget
+    data class Section(val section: ThemeSection) : ThemeColorTarget
+}
+
+private fun themeSectionLabelRes(section: ThemeSection): Int = when (section) {
+    ThemeSection.BLUETOOTH -> R.string.theme_section_bluetooth
+    ThemeSection.INFRARED -> R.string.theme_section_infrared
+    ThemeSection.NFC -> R.string.theme_section_nfc
+    ThemeSection.NETWORK -> R.string.theme_section_network
+    ThemeSection.OTHER -> R.string.theme_section_other
+    ThemeSection.PLUGINS -> R.string.theme_section_plugins
+}
+
+private fun shareThemePreset(context: Context, viewModel: SpamViewModel, preset: ThemePreset) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, viewModel.exportThemePreset(preset))
+    }
+    context.startActivity(
+        Intent.createChooser(intent, context.getString(R.string.theme_preset_export))
+    )
+}
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
     val accentColor = MaterialTheme.colorScheme.primary
     val selectedAccentColor by viewModel.accentColor.collectAsState()
     val isAdaptive by viewModel.isAdaptiveColor.collectAsState()
+    val sectionAccents by viewModel.sectionAccents.collectAsState()
+    val themePresets by viewModel.themePresets.collectAsState()
+    val activeThemePresetId by viewModel.activeThemePresetId.collectAsState()
     val context = LocalContext.current
 
-    var showRgbDialog by remember { mutableStateOf(false) }
-    var customR by remember(selectedAccentColor) { mutableStateOf((selectedAccentColor.red * 255).toInt().coerceIn(0, 255)) }
-    var customG by remember(selectedAccentColor) { mutableStateOf((selectedAccentColor.green * 255).toInt().coerceIn(0, 255)) }
-    var customB by remember(selectedAccentColor) { mutableStateOf((selectedAccentColor.blue * 255).toInt().coerceIn(0, 255)) }
+    // The RGB picker edits either the global accent or one section's accent (item 15).
+    var rgbTarget by remember { mutableStateOf<ThemeColorTarget?>(null) }
+    val rgbBaseColor = when (val target = rgbTarget) {
+        is ThemeColorTarget.Section -> sectionAccents[target.section.key]?.let { Color(it) }
+            ?: selectedAccentColor
+        else -> selectedAccentColor
+    }
+    var customR by remember(rgbTarget) { mutableStateOf((rgbBaseColor.red * 255).toInt().coerceIn(0, 255)) }
+    var customG by remember(rgbTarget) { mutableStateOf((rgbBaseColor.green * 255).toInt().coerceIn(0, 255)) }
+    var customB by remember(rgbTarget) { mutableStateOf((rgbBaseColor.blue * 255).toInt().coerceIn(0, 255)) }
+
+    var showSavePresetDialog by remember { mutableStateOf(false) }
+    var showImportPresetDialog by remember { mutableStateOf(false) }
+    var presetToDelete by remember { mutableStateOf<ThemePreset?>(null) }
 
     data class Theme(val name: String, val accent: Color, val gradientColors: List<Color>, val isAdaptive: Boolean = false)
     val baseThemes = listOf(
@@ -4368,7 +4474,7 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                     DolphyIconButton(
                         onClick = {
                             vibrate(context)
-                            showRgbDialog = true
+                            rgbTarget = ThemeColorTarget.Global
                         },
                         modifier = Modifier.align(Alignment.CenterEnd)
                     ) {
@@ -4447,7 +4553,7 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                     AccentButton(
                         onClick = {
                             vibrate(context)
-                            showRgbDialog = true
+                            rgbTarget = ThemeColorTarget.Global
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -4489,16 +4595,251 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                     }
                 }
             }
+
+            // -- Per-section accents (item 15): one accent colour per app section. --
+            item {
+                Text(
+                    text = stringResource(R.string.theme_section_accents_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
+            if (isAdaptive) {
+                item {
+                    Text(
+                        text = stringResource(R.string.theme_section_accents_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(ThemeSection.values().size) { index ->
+                val section = ThemeSection.values()[index]
+                val overrideArgb = sectionAccents[section.key]
+                val effectiveColor = overrideArgb?.let { Color(it) } ?: selectedAccentColor
+                MaterialCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    accentColor = effectiveColor,
+                    cornerRadius = 12.dp
+                ) {
+                    AccentButton(
+                        onClick = {
+                            vibrate(context)
+                            rgbTarget = ThemeColorTarget.Section(section)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(themeSectionLabelRes(section)),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextWhite
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = if (overrideArgb != null) {
+                                        String.format("#%06X", 0xFFFFFF and overrideArgb)
+                                    } else {
+                                        stringResource(R.string.theme_section_global)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextWhite.copy(alpha = 0.8f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .background(effectiveColor, CircleShape)
+                                        .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (sectionAccents.isNotEmpty()) {
+                item {
+                    DolphyTextButton(
+                        onClick = {
+                            vibrate(context)
+                            viewModel.resetSectionAccents()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.theme_section_reset))
+                    }
+                }
+            }
+
+            // -- Theme presets (item 15): built-ins plus saved custom themes. --
+            item {
+                Text(
+                    text = stringResource(R.string.theme_presets_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
+            items(themePresets.size) { index ->
+                val preset = themePresets[index]
+                val isActive = preset.id == activeThemePresetId
+                val presetGlobal = Color(preset.globalAccentArgb)
+                MaterialCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    accentColor = presetGlobal,
+                    cornerRadius = 12.dp,
+                    contentPadding = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AccentButton(
+                            onClick = {
+                                vibrate(context)
+                                viewModel.applyThemePreset(preset)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(64.dp)
+                                .border(
+                                    if (isActive) 3.dp else 0.dp,
+                                    if (isActive) presetGlobal else Color.Transparent,
+                                    RoundedCornerShape(12.dp)
+                                ),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = preset.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = TextWhite
+                                    )
+                                    if (isActive) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = presetGlobal.copy(alpha = 0.25f)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.theme_preset_active),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = TextWhite,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .background(presetGlobal, CircleShape)
+                                            .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+                                    )
+                                    for (section in ThemeSection.values()) {
+                                        val argb = preset.sectionAccents[section.key] ?: continue
+                                        Box(
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .background(Color(argb), CircleShape)
+                                                .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        DolphyIconButton(
+                            onClick = {
+                                vibrate(context)
+                                shareThemePreset(context, viewModel, preset)
+                            }
+                        ) {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = stringResource(R.string.theme_preset_export),
+                                tint = accentColor
+                            )
+                        }
+                        if (!preset.builtIn) {
+                            DolphyIconButton(
+                                onClick = { presetToDelete = preset }
+                            ) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.theme_preset_delete),
+                                    tint = accentColor
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    DolphyButton(
+                        onClick = {
+                            vibrate(context)
+                            showSavePresetDialog = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.theme_preset_save))
+                    }
+                    DolphyButton(
+                        onClick = {
+                            vibrate(context)
+                            showImportPresetDialog = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.theme_preset_import))
+                    }
+                }
+            }
         }
         }
     }
 
-    if (showRgbDialog) {
+    if (rgbTarget != null) {
         AlertDialog(
-            onDismissRequest = { showRgbDialog = false },
+            onDismissRequest = { rgbTarget = null },
             title = {
                 Text(
-                    text = stringResource(R.string.settings_custom_color),
+                    text = when (val target = rgbTarget) {
+                        is ThemeColorTarget.Section -> stringResource(themeSectionLabelRes(target.section))
+                        else -> stringResource(R.string.settings_custom_color)
+                    },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -4576,16 +4917,177 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                 DolphyButton(
                     onClick = {
                         vibrate(context)
-                        viewModel.setAdaptiveColor(false)
-                        viewModel.setAccentColor(Color(customR, customG, customB))
-                        showRgbDialog = false
+                        val picked = Color(customR, customG, customB)
+                        when (val target = rgbTarget) {
+                            is ThemeColorTarget.Section -> viewModel.setSectionAccent(target.section, picked)
+                            else -> {
+                                viewModel.setAdaptiveColor(false)
+                                viewModel.setAccentColor(picked)
+                            }
+                        }
+                        rgbTarget = null
                     }
                 ) {
                     Text(stringResource(R.string.color_picker_select))
                 }
             },
             dismissButton = {
-                DolphyTextButton(onClick = { showRgbDialog = false }) {
+                DolphyTextButton(onClick = { rgbTarget = null }) {
+                    Text(stringResource(R.string.btn_cancel))
+                }
+            }
+        )
+    }
+
+    if (showSavePresetDialog) {
+        var presetName by remember { mutableStateOf("") }
+        var nameError by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { showSavePresetDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.theme_preset_save),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = presetName,
+                        onValueChange = { presetName = it; nameError = false },
+                        label = { Text(stringResource(R.string.theme_preset_name)) },
+                        singleLine = true,
+                        isError = nameError,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (nameError) {
+                        Text(
+                            text = stringResource(R.string.theme_preset_name_empty),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                DolphyButton(
+                    onClick = {
+                        if (viewModel.saveThemePreset(presetName) == null) {
+                            nameError = true
+                        } else {
+                            vibrate(context)
+                            showSavePresetDialog = false
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.color_picker_select))
+                }
+            },
+            dismissButton = {
+                DolphyTextButton(onClick = { showSavePresetDialog = false }) {
+                    Text(stringResource(R.string.btn_cancel))
+                }
+            }
+        )
+    }
+
+    if (showImportPresetDialog) {
+        var pastedJson by remember { mutableStateOf("") }
+        var importError by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { showImportPresetDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.theme_preset_import),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = pastedJson,
+                        onValueChange = { pastedJson = it; importError = false },
+                        label = { Text(stringResource(R.string.theme_preset_import_hint)) },
+                        minLines = 3,
+                        maxLines = 6,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (importError) {
+                        Text(
+                            text = stringResource(R.string.theme_preset_import_invalid),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    DolphyTextButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            val clipText = clipboard?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                            if (clipText.isNotBlank()) {
+                                pastedJson = clipText
+                                importError = false
+                            }
+                        }
+                    ) {
+                        Text(stringResource(R.string.theme_preset_import_paste))
+                    }
+                }
+            },
+            confirmButton = {
+                DolphyButton(
+                    onClick = {
+                        if (viewModel.importThemePreset(pastedJson) == null) {
+                            importError = true
+                        } else {
+                            vibrate(context)
+                            showImportPresetDialog = false
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.theme_preset_import))
+                }
+            },
+            dismissButton = {
+                DolphyTextButton(onClick = { showImportPresetDialog = false }) {
+                    Text(stringResource(R.string.btn_cancel))
+                }
+            }
+        )
+    }
+
+    val doomedPreset = presetToDelete
+    if (doomedPreset != null) {
+        AlertDialog(
+            onDismissRequest = { presetToDelete = null },
+            title = {
+                Text(
+                    text = stringResource(R.string.theme_preset_delete_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = doomedPreset.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            confirmButton = {
+                DolphyButton(
+                    onClick = {
+                        vibrate(context)
+                        viewModel.deleteThemePreset(doomedPreset.id)
+                        presetToDelete = null
+                    }
+                ) {
+                    Text(stringResource(R.string.theme_preset_delete))
+                }
+            },
+            dismissButton = {
+                DolphyTextButton(onClick = { presetToDelete = null }) {
                     Text(stringResource(R.string.btn_cancel))
                 }
             }
@@ -6226,6 +6728,132 @@ class SpamViewModel(private val application: Application) : AndroidViewModel(app
     fun setAdaptiveColor(enabled: Boolean) {
         prefs.edit { putBoolean("is_adaptive_color", enabled) }
         _isAdaptiveColor.value = enabled
+    }
+
+    // ------------------------------------------------------------------
+    // Theme presets and per-section accents (item 15).
+    //
+    // A preset is one global accent plus an optional accent per
+    // [ThemeSection]. Section accents are stored as a JSON map of
+    // section key -> ARGB int; custom presets as a JSON list. Both survive
+    // restarts via SharedPreferences, and a preset's JSON is also its
+    // export/import format.
+    // ------------------------------------------------------------------
+
+    private val _sectionAccents = MutableStateFlow(
+        ThemePresets.decodeSectionAccents(prefs.getString("theme_section_accents", null))
+    )
+    val sectionAccents: StateFlow<Map<String, Int>> = _sectionAccents
+
+    private val _customThemePresets = MutableStateFlow(
+        ThemePresets.decodeList(prefs.getString("theme_custom_presets", null))
+    )
+
+    private val _themePresets = MutableStateFlow(ThemePresets.BUILT_IN + _customThemePresets.value)
+    val themePresets: StateFlow<List<ThemePreset>> = _themePresets
+
+    private val _activeThemePresetId = MutableStateFlow(
+        prefs.getString("theme_active_preset_id", null)?.takeIf { it.isNotBlank() }
+    )
+    val activeThemePresetId: StateFlow<String?> = _activeThemePresetId
+
+    private fun persistSectionAccents(accents: Map<String, Int>) {
+        prefs.edit { putString("theme_section_accents", ThemePresets.encodeSectionAccents(accents)) }
+        _sectionAccents.value = accents
+    }
+
+    private fun clearActiveThemePreset() {
+        if (_activeThemePresetId.value != null) {
+            _activeThemePresetId.value = null
+            prefs.edit { remove("theme_active_preset_id") }
+        }
+    }
+
+    /** Sets one section's accent. Any manual change detaches the active preset. */
+    fun setSectionAccent(section: ThemeSection, color: Color) {
+        val updated = _sectionAccents.value.toMutableMap()
+        updated[section.key] = color.toArgb()
+        persistSectionAccents(updated)
+        clearActiveThemePreset()
+    }
+
+    /** Drops every per-section override so all sections follow the global accent. */
+    fun resetSectionAccents() {
+        persistSectionAccents(emptyMap())
+        clearActiveThemePreset()
+    }
+
+    private fun persistCustomPresets(customs: List<ThemePreset>) {
+        prefs.edit { putString("theme_custom_presets", ThemePresets.encodeList(customs)) }
+        _customThemePresets.value = customs
+        _themePresets.value = ThemePresets.BUILT_IN + customs
+    }
+
+    private fun setActiveThemePreset(id: String) {
+        _activeThemePresetId.value = id
+        prefs.edit { putString("theme_active_preset_id", id) }
+    }
+
+    /**
+     * Saves the current theme (global accent, adaptive flag, section
+     * accents) as a named custom preset and activates it.
+     * Returns null when the name is blank or too long.
+     */
+    fun saveThemePreset(name: String): ThemePreset? {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || trimmed.length > ThemePresets.MAX_NAME_LENGTH) return null
+        val preset = ThemePreset(
+            id = ThemePresets.newId(),
+            name = ThemePresets.uniqueName(trimmed, _themePresets.value.map { it.name }),
+            globalAccentArgb = _accentColor.value.toArgb(),
+            adaptive = _isAdaptiveColor.value,
+            sectionAccents = _sectionAccents.value,
+        )
+        persistCustomPresets(_customThemePresets.value + preset)
+        setActiveThemePreset(preset.id)
+        return preset
+    }
+
+    /** Applies a preset: global accent (or adaptive mode) plus its section accents. */
+    fun applyThemePreset(preset: ThemePreset) {
+        if (!ThemePresets.validate(preset)) return
+        if (preset.adaptive) {
+            prefs.edit { putInt("accent_color", preset.globalAccentArgb) }
+            _accentColor.value = Color(preset.globalAccentArgb)
+            setAdaptiveColor(true)
+        } else {
+            setAccentColor(Color(preset.globalAccentArgb))
+        }
+        persistSectionAccents(preset.sectionAccents)
+        setActiveThemePreset(preset.id)
+    }
+
+    /** Deletes a custom preset. Built-in presets cannot be deleted. */
+    fun deleteThemePreset(id: String) {
+        val preset = _customThemePresets.value.firstOrNull { it.id == id } ?: return
+        persistCustomPresets(_customThemePresets.value - preset)
+        if (_activeThemePresetId.value == id) clearActiveThemePreset()
+    }
+
+    /** The preset as shareable JSON (same shape as stored on disk). */
+    fun exportThemePreset(preset: ThemePreset): String = ThemePresets.encode(preset)
+
+    /**
+     * Imports a preset from pasted JSON. Returns the saved preset, or null
+     * when the text is not a valid preset. Imported presets always become
+     * custom presets with a fresh id, even if the JSON was exported from a
+     * built-in one.
+     */
+    fun importThemePreset(rawJson: String): ThemePreset? {
+        val decoded = ThemePresets.decode(rawJson) ?: return null
+        val preset = decoded.copy(
+            id = ThemePresets.newId(),
+            builtIn = false,
+            name = ThemePresets.uniqueName(decoded.name, _themePresets.value.map { it.name }),
+        )
+        persistCustomPresets(_customThemePresets.value + preset)
+        setActiveThemePreset(preset.id)
+        return preset
     }
 
     private fun getSystemAccentColor(): Color {
