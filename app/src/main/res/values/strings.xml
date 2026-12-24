@@ -1135,6 +1135,10 @@ The authors and contributors accept no responsibility for misuse. By continuing 
     <string name="consent_exit">Exit</string>
     <string name="settings_consent_row">Usage terms</string>
     <string name="functions_search_hint">Search a function</string>
+    <string name="functions_favourites_title">Favourites</string>
+    <string name="functions_recent_title">Recent</string>
+    <string name="functions_add_favourite">Add to favourites</string>
+    <string name="functions_remove_favourite">Remove from favourites</string>
     <string name="ir_flipper_extra_tv">TVs</string>
     <string name="ble_spam_title">BLE Spam</string>
     <string name="ble_spam_desc">Pairing-request spam for Apple, Android, Windows and Samsung</string>
