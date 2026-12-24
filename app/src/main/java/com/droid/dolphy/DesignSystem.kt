@@ -1243,7 +1243,7 @@ fun SignalRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = currentAccent,
+                tint = lightSafeColor(currentAccent),
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -1453,7 +1453,7 @@ fun M3SegmentedListItem(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    tint = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     modifier = Modifier.size(16.dp),
                 )
             }

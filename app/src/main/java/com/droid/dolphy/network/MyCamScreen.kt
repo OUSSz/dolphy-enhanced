@@ -318,7 +318,7 @@ private fun FailureCenter(
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
-                color = androidx.compose.ui.graphics.Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             if (logLines.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
@@ -334,14 +334,14 @@ private fun FailureCenter(
                         Text(
                             text = stringResource(R.string.my_cam_log_title),
                             style = MaterialTheme.typography.labelLarge,
-                            color = androidx.compose.ui.graphics.Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.height(8.dp))
                         logLines.forEach { line ->
                             Text(
                                 text = line,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = androidx.compose.ui.graphics.Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Spacer(Modifier.height(4.dp))
                         }

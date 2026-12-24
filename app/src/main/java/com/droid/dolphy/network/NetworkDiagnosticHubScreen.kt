@@ -107,6 +107,7 @@ import com.droid.dolphy.R
 import com.droid.dolphy.SectionTopBar
 import com.droid.dolphy.SignalRow
 import com.droid.dolphy.TextGray
+import com.droid.dolphy.lightSafeColor
 import com.droid.dolphy.m3SegmentedItems
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -1645,13 +1646,13 @@ fun NetworkDiagnosticHubScreen(navController: NavController) {
                                     Icon(
                                         Icons.Filled.CheckCircle,
                                         null,
-                                        tint = Color.Green,
+                                        tint = lightSafeColor(Color.Green),
                                         modifier = Modifier.size(64.dp)
                                     )
                                     Text(
                                         text = stringResource(R.string.wifi_bruteforce_successful),
                                         style = MaterialTheme.typography.headlineSmall,
-                                        color = Color.Green,
+                                        color = lightSafeColor(Color.Green),
                                         fontWeight = FontWeight.Bold
                                     )
                                     Surface(

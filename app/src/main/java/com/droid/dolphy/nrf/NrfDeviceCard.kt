@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.droid.dolphy.R
+import com.droid.dolphy.lightSafeColor
 import com.droid.dolphy.network.OuiDatabase
 
 @Composable
@@ -78,7 +79,7 @@ fun NrfDeviceCard(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = iconColor,
+                        tint = lightSafeColor(iconColor),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -92,7 +93,7 @@ fun NrfDeviceCard(
                         text = device.name ?: "Unknown",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1
                     )
                     Row(
@@ -173,36 +174,31 @@ fun NrfDeviceCard(
                     DetailRow(
                         label = stringResource(R.string.nrf_mac_address),
                         value = device.address,
-                        icon = Icons.Filled.ContentCopy,
-                        valueColor = Color.White
+                        icon = Icons.Filled.ContentCopy
                     )
 
                     DetailRow(
                         label = stringResource(R.string.oui_vendor),
-                        value = vendor ?: stringResource(R.string.oui_unknown),
-                        valueColor = Color.White
+                        value = vendor ?: stringResource(R.string.oui_unknown)
                     )
 
 
                     DetailRow(
                         label = stringResource(R.string.nrf_device_type),
-                        value = getDeviceTypeLabel(device.type),
-                        valueColor = Color.White
+                        value = getDeviceTypeLabel(device.type)
                     )
 
 
                     DetailRow(
                         label = stringResource(R.string.nrf_signal_strength),
-                        value = "${device.rssi} dBm (${getSignalStrength(device.rssi)})",
-                        valueColor = Color.White
+                        value = "${device.rssi} dBm (${getSignalStrength(device.rssi)})"
                     )
 
 
                     if (device.manufacturerName != null) {
                         DetailRow(
                             label = stringResource(R.string.nrf_manufacturer),
-                            value = device.manufacturerName,
-                            valueColor = Color.White
+                            value = device.manufacturerName
                         )
                     }
 
@@ -222,7 +218,7 @@ fun NrfDeviceCard(
                             Icon(
                                 imageVector = Icons.Filled.BatteryFull,
                                 contentDescription = null,
-                                tint = Color(0xFF4CAF50),
+                                tint = lightSafeColor(Color(0xFF4CAF50)),
                                 modifier = Modifier.size(16.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
@@ -230,12 +226,12 @@ fun NrfDeviceCard(
                                     text = stringResource(R.string.nrf_battery_level),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF4CAF50)
+                                    color = lightSafeColor(Color(0xFF4CAF50))
                                 )
                                 Text(
                                     text = "${device.batteryLevel}%",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF4CAF50)
+                                    color = lightSafeColor(Color(0xFF4CAF50))
                                 )
                             }
                         }
@@ -248,7 +244,7 @@ fun NrfDeviceCard(
                                 text = stringResource(R.string.nrf_capabilities),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Row(
                                 modifier = Modifier
@@ -264,7 +260,7 @@ fun NrfDeviceCard(
                                         Text(
                                             text = stringResource(R.string.nrf_keyboard),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = Color(0xFF2196F3),
+                                            color = lightSafeColor(Color(0xFF2196F3)),
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -290,7 +286,7 @@ fun NrfDeviceCard(
                                         Text(
                                             text = stringResource(R.string.nrf_battery),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = Color(0xFF4CAF50),
+                                            color = lightSafeColor(Color(0xFF4CAF50)),
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -306,7 +302,7 @@ fun NrfDeviceCard(
                                 text = stringResource(R.string.nrf_gatt_services, device.gattServices.size),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             device.gattServices.take(5).forEach { service ->
                                 Column(
@@ -323,7 +319,7 @@ fun NrfDeviceCard(
                                         text = service.name,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = service.uuid,
@@ -358,7 +354,7 @@ fun NrfDeviceCard(
                                 text = stringResource(R.string.nrf_advertised_services, device.serviceUuids.size),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             device.serviceUuids.take(3).forEach { uuid ->
                                 Column(modifier = Modifier.padding(start = 8.dp, top = 4.dp)) {
@@ -366,7 +362,7 @@ fun NrfDeviceCard(
                                         text = getServiceName(uuid),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = uuid,
@@ -402,7 +398,7 @@ fun NrfDeviceCard(
                             Icon(
                                 imageVector = Icons.Filled.Warning,
                                 contentDescription = null,
-                                tint = Color(0xFFFF9800),
+                                tint = lightSafeColor(Color(0xFFFF9800)),
                                 modifier = Modifier.size(16.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
@@ -410,12 +406,12 @@ fun NrfDeviceCard(
                                     text = stringResource(R.string.nrf_vulnerable),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFFF9800)
+                                    color = lightSafeColor(Color(0xFFFF9800))
                                 )
                                 Text(
                                     text = device.vulnerabilityType?.name ?: stringResource(R.string.nrf_unknown),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFFF9800)
+                                    color = lightSafeColor(Color(0xFFFF9800))
                                 )
                             }
                         }

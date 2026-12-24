@@ -2756,7 +2756,7 @@ fun BleSpamScreen(viewModel: SpamViewModel, onSectionClick: (BleSection) -> Unit
                     modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(stringResource(R.string.ble_label_spam_interval), color = TextSecondary)
+                    Text(stringResource(R.string.ble_label_spam_interval), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val haptic = LocalHapticFeedback.current
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -4534,7 +4534,7 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                             Text(
                                 text = theme.name,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = TextWhite
+                                color = MaterialTheme.colorScheme.onSurface
                             )
 
                             Box(
@@ -4581,11 +4581,11 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = if (isCustomSelected) selectedAccentColor else TextWhite)
+                                Icon(Icons.Default.Add, contentDescription = null, tint = if (isCustomSelected) lightSafeColor(selectedAccentColor) else MaterialTheme.colorScheme.onSurface)
                                 Text(
                                     text = stringResource(R.string.settings_custom_color),
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = TextWhite
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
 
@@ -4653,7 +4653,7 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                             Text(
                                 text = stringResource(themeSectionLabelRes(section)),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = TextWhite
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -4666,7 +4666,7 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                                         stringResource(R.string.theme_section_global)
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextWhite.copy(alpha = 0.8f)
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
                                 )
                                 Box(
                                     modifier = Modifier
@@ -4749,12 +4749,12 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                                     Text(
                                         text = preset.name,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = TextWhite
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     if (isActive) {
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = presetGlobal.copy(alpha = 0.25f)
+                                            color = if (isLightTheme()) lightSafeColor(presetGlobal) else presetGlobal.copy(alpha = 0.25f)
                                         ) {
                                             Text(
                                                 text = stringResource(R.string.theme_preset_active),
@@ -4883,40 +4883,40 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Red", color = Color(0xFFFF5252), fontWeight = FontWeight.SemiBold)
+                            Text("Red", color = lightSafeColor(Color(0xFFFF5252)), fontWeight = FontWeight.SemiBold)
                             Text("$customR", fontWeight = FontWeight.Bold)
                         }
                         DolphySlider(
                             value = customR.toFloat(),
                             onValueChange = { customR = it.toInt().coerceIn(0, 255) },
                             valueRange = 0f..255f,
-                            colors = SliderDefaults.colors(thumbColor = Color(0xFFFF5252), activeTrackColor = Color(0xFFFF5252))
+                            colors = SliderDefaults.colors(thumbColor = lightSafeColor(Color(0xFFFF5252)), activeTrackColor = lightSafeColor(Color(0xFFFF5252)))
                         )
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Green", color = Color(0xFF69F0AE), fontWeight = FontWeight.SemiBold)
+                            Text("Green", color = lightSafeColor(Color(0xFF69F0AE)), fontWeight = FontWeight.SemiBold)
                             Text("$customG", fontWeight = FontWeight.Bold)
                         }
                         DolphySlider(
                             value = customG.toFloat(),
                             onValueChange = { customG = it.toInt().coerceIn(0, 255) },
                             valueRange = 0f..255f,
-                            colors = SliderDefaults.colors(thumbColor = Color(0xFF69F0AE), activeTrackColor = Color(0xFF69F0AE))
+                            colors = SliderDefaults.colors(thumbColor = lightSafeColor(Color(0xFF69F0AE)), activeTrackColor = lightSafeColor(Color(0xFF69F0AE)))
                         )
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Blue", color = Color(0xFF448AFF), fontWeight = FontWeight.SemiBold)
+                            Text("Blue", color = lightSafeColor(Color(0xFF448AFF)), fontWeight = FontWeight.SemiBold)
                             Text("$customB", fontWeight = FontWeight.Bold)
                         }
                         DolphySlider(
                             value = customB.toFloat(),
                             onValueChange = { customB = it.toInt().coerceIn(0, 255) },
                             valueRange = 0f..255f,
-                            colors = SliderDefaults.colors(thumbColor = Color(0xFF448AFF), activeTrackColor = Color(0xFF448AFF))
+                            colors = SliderDefaults.colors(thumbColor = lightSafeColor(Color(0xFF448AFF)), activeTrackColor = lightSafeColor(Color(0xFF448AFF)))
                         )
                     }
                 }
@@ -6136,7 +6136,7 @@ fun FeatureCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = TextWhite,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -6172,7 +6172,7 @@ fun InstructionStep(
             Text(
                 text = number,
                 style = MaterialTheme.typography.labelSmall,
-                color = accentColor,
+                color = lightSafeColor(accentColor),
                 fontWeight = FontWeight.Bold
             )
         }
@@ -6180,7 +6180,7 @@ fun InstructionStep(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = TextWhite
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

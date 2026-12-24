@@ -1605,7 +1605,7 @@ private fun RenderTileCard(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1625,7 +1625,7 @@ private fun RenderTileCard(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Normal
                             ),
-                            color = Color.White.copy(alpha = 0.62f),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

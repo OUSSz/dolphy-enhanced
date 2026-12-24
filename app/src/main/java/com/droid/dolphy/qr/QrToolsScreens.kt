@@ -47,6 +47,7 @@ import com.droid.dolphy.M3SegmentedListItemSpacing
 import com.droid.dolphy.MaterialBackground
 import com.droid.dolphy.OrangeAccent
 import com.droid.dolphy.SectionTopBar
+import com.droid.dolphy.lightSafeColor
 import com.droid.dolphy.m3SegmentedItems
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -220,7 +221,7 @@ fun QrGeneratorMainScreen(navController: NavController) {
                     if (savedQrs.isEmpty()) {
                         item {
                             Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(stringResource(R.string.qr_no_saved_qrs), color = Color.Gray)
+                                Text(stringResource(R.string.qr_no_saved_qrs), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     } else {
@@ -238,7 +239,7 @@ fun QrGeneratorMainScreen(navController: NavController) {
                                             Icon(Icons.Default.Share, contentDescription = stringResource(R.string.common_share), tint = accentColor)
                                         }
                                         DolphyIconButton(onClick = { viewModel.deleteQr(qr.id) }) {
-                                            Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFFF5252))
+                                            Icon(Icons.Default.Delete, contentDescription = null, tint = lightSafeColor(Color(0xFFFF5252)))
                                         }
                                     }
                                 },
@@ -962,7 +963,7 @@ fun RowScope.SoundButton(label: String, icon: ImageVector?, color: Color, emoji:
             }
             if (label.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
