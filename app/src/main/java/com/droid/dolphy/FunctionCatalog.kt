@@ -44,6 +44,8 @@ fun functionDestinationSections(): List<Pair<String, List<FunctionDestination>>>
 
     val audioScanTitle = stringResource(R.string.audio_scanner_title)
     val audioScanDesc = stringResource(R.string.audio_scanner_desc)
+    val liveListenTitle = stringResource(R.string.live_listen_title)
+    val liveListenDesc = stringResource(R.string.live_listen_desc)
     val scooterTitle = stringResource(R.string.scooter_hack_title)
     val scooterDesc = stringResource(R.string.scooter_hack_card_desc)
     val nrfDesc = stringResource(R.string.nrf_scanner_description)
@@ -112,6 +114,7 @@ fun functionDestinationSections(): List<Pair<String, List<FunctionDestination>>>
                 OtherSections.BLUETOOTH
             ),
             FunctionDestination(Icons.Default.BluetoothAudio, audioScanTitle, audioScanDesc, "other/audio_scanner", OtherSections.BLUETOOTH),
+            FunctionDestination(Icons.Default.Headphones, liveListenTitle, liveListenDesc, "other/live_listen", OtherSections.BLUETOOTH),
             FunctionDestination(Icons.Default.ElectricScooter, scooterTitle, scooterDesc, "other/scooter_hack", OtherSections.BLUETOOTH),
             FunctionDestination(Icons.Default.Bluetooth, "NRF Scanner", nrfDesc, "other/nrf_scanner", OtherSections.BLUETOOTH),
             FunctionDestination(Icons.Default.Chat, "Dolphy Chat", chatDesc, "other/dolphy_chat_global", OtherSections.BLUETOOTH),
