@@ -4,6 +4,19 @@ All notable changes to Dolphy Enhanced are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses `versionCode = MAJOR * 10 + MINOR` (`3.9` → `39`).
 
+## [Unreleased]
+
+### Added
+
+- **Configurable shortcut widget.** A new home-screen widget opens any module
+  instead of the fixed BLE spam widget: placing it asks which module it
+  should open (all 20 built-in modules, grouped by section), and the pencil
+  button on the widget — or the launcher's Reconfigure action on Android
+  12+ — changes the choice afterwards. Each widget keeps its own choice; a
+  widget that was never configured shows a prompt and opens the picker. The
+  HID keyboard opens its own activity directly, every other module opens
+  through `MainActivity`'s `EXTRA_NAV_ROUTE` deep link.
+
 ## [3.9] — 2026-12-17
 
 ### Fixed

@@ -156,6 +156,13 @@
             android:label="@string/hid_keyboard"
             android:theme="@style/Theme.Dolphy" />
 
+        <activity
+            android:name=".ShortcutWidgetConfigureActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/shortcut_widget_configure_title"
+            android:theme="@style/Theme.Dolphy" />
+
         <service
             android:name=".nfc.NfcType4HostApduService"
             android:description="@string/app_name"
@@ -220,6 +227,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/flipper_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".ShortcutWidgetProvider"
+            android:exported="true"
+            android:label="@string/shortcut_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shortcut_widget_info" />
         </receiver>
 
         <provider
