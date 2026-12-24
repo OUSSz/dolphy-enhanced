@@ -39,6 +39,7 @@ import com.droid.dolphy.MaterialCard
 import com.droid.dolphy.R
 import com.droid.dolphy.SectionTopBar
 import com.droid.dolphy.TextGray
+import com.droid.dolphy.lightSafeColor
 import kotlinx.coroutines.*
 import java.io.BufferedReader
 import java.io.FileReader
@@ -783,9 +784,9 @@ private fun ActionButton(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(24.dp))
+            Icon(icon, null, tint = lightSafeColor(color), modifier = Modifier.size(24.dp))
             Spacer(Modifier.height(4.dp))
-            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = color)
+            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = lightSafeColor(color))
         }
     }
 }
@@ -823,7 +824,7 @@ private fun DeviceCard(device: LanDevice, accent: Color) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = iconColor,
+                    tint = lightSafeColor(iconColor),
                     modifier = Modifier.size(24.dp)
                 )
             }

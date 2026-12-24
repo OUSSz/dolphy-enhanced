@@ -147,7 +147,7 @@ fun NrfScannerScreen(
                         imageVector = Icons.Filled.Bluetooth,
                         contentDescription = null,
                         modifier = Modifier.size(64.dp),
-                        tint = colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        tint = colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                     Text(
                         text = if (isScanning) stringResource(R.string.nrf_scanner_scanning) else stringResource(R.string.nrf_scanner_no_devices),
@@ -158,7 +158,7 @@ fun NrfScannerScreen(
                         Text(
                             text = stringResource(R.string.nrf_scanner_tap_to_start),
                             style = MaterialTheme.typography.bodySmall,
-                            color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            color = colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                         )
                     }
                 }

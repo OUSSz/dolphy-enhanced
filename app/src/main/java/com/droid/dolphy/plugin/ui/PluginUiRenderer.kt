@@ -51,6 +51,8 @@ import com.droid.dolphy.MaterialTabRow
 import com.droid.dolphy.SectionTopBar
 import com.droid.dolphy.WavyCircularProgressIndicator
 import com.droid.dolphy.R
+import com.droid.dolphy.isLightTheme
+import com.droid.dolphy.lightSafeColor
 import com.droid.dolphy.getSegmentedShape
 import com.droid.dolphy.plugin.PluginIcons
 import com.droid.dolphy.plugin.model.UiNode
@@ -650,7 +652,7 @@ fun PluginUiRenderer(
                     .fillMaxWidth()
                     .height(panelHeight.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color.Black.copy(0.35f))
+                    .background(Color.Black.copy(if (isLightTheme()) 0.85f else 0.35f))
                     .padding(12.dp)
                     .verticalScroll(scroll),
             ) {
@@ -1009,21 +1011,38 @@ private fun textStyle(style: String) = when (style.lowercase()) {
 @Composable
 private fun textColor(style: String): Color {
     return when {
-        style.contains("label", true) -> Color.White.copy(0.6f)
+        // Muted label text was white at 0.6 alpha, which is unreadable on
+        // light surfaces; use the scheme's secondary text colour there.
+        style.contains("label", true) ->
+            if (isLightTheme()) MaterialTheme.colorScheme.onSurfaceVariant
+            else Color.White.copy(0.6f)
         else -> MaterialTheme.colorScheme.onBackground
     }
 }
 
+/**
+ * Plugin-authored colour names and hex values, used as text or icon tints.
+ * The named colours were picked for dark surfaces (bright green/orange,
+ * white at 0.6 alpha); in a light theme they are darkened to WCAG AA
+ * against white, and muted text uses the scheme's secondary text colour.
+ * Returns null for "primary"/"accent" so callers fall back to the
+ * contrast-safe scheme primary.
+ */
+@Composable
 private fun parseColor(raw: String?): Color? {
     if (raw.isNullOrBlank()) return null
     return try {
         when (raw.lowercase()) {
-            "error", "red" -> Color(0xFFFF5252)
+            "error", "red" -> lightSafeColor(Color(0xFFFF5252))
             "primary", "accent" -> null
-            "muted", "secondary" -> Color.White.copy(0.6f)
-            "success", "green" -> Color(0xFF69F0AE)
-            "warning", "orange" -> Color(0xFFFFAB40)
-            else -> Color(AndroidColor.parseColor(if (raw.startsWith("#")) raw else "#$raw"))
+            "muted", "secondary" ->
+                if (isLightTheme()) MaterialTheme.colorScheme.onSurfaceVariant
+                else Color.White.copy(0.6f)
+            "success", "green" -> lightSafeColor(Color(0xFF69F0AE))
+            "warning", "orange" -> lightSafeColor(Color(0xFFFFAB40))
+            else -> lightSafeColor(
+                Color(AndroidColor.parseColor(if (raw.startsWith("#")) raw else "#$raw"))
+            )
         }
     } catch (_: Exception) {
         null

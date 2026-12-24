@@ -202,7 +202,7 @@ fun DolphyZeroScreen(navController: NavController) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
-                    tint = Color.White
+                    tint = MaterialTheme.colorScheme.onSurface
                 )
             }
 
@@ -306,11 +306,21 @@ private fun MiniFirmwareScreen(
     val visibleItems = menu.items.drop(startIndex).take(visibleCount)
     val hasAbove = startIndex > 0
     val hasBelow = (startIndex + visibleItems.size) < menu.items.size
+    // In a light theme the panel is a light surface, so the dimmed accent
+    // texts (accent at 0.65-0.85 alpha) would fall below AA there; use the
+    // scheme's secondary text colour instead. Dark theme keeps the accent.
+    val dimAccent = if (isLightTheme()) MaterialTheme.colorScheme.onSurfaceVariant
+        else accent.copy(alpha = 0.65f)
+    val dimAccentStrong = if (isLightTheme()) MaterialTheme.colorScheme.onSurfaceVariant
+        else accent.copy(alpha = 0.85f)
 
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.Black.copy(alpha = 0.68f))
+            .background(
+                if (isLightTheme()) MaterialTheme.colorScheme.surfaceContainer
+                else Color.Black.copy(alpha = 0.68f)
+            )
             .border(2.dp, accent, RoundedCornerShape(14.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
@@ -326,21 +336,21 @@ private fun MiniFirmwareScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Flipper Zero style lockscreen",
-                    color = accent.copy(alpha = 0.85f),
+                    color = dimAccentStrong,
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Press CENTER to unlock",
-                    color = accent.copy(alpha = 0.85f),
+                    color = dimAccentStrong,
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
                     text = "Only available features launch.\nHardware-only modules stay disabled.",
-                    color = accent.copy(alpha = 0.65f),
+                    color = dimAccent,
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -356,7 +366,7 @@ private fun MiniFirmwareScreen(
             )
             Text(
                 text = menu.sourcePath,
-                color = accent.copy(alpha = 0.65f),
+                color = dimAccent,
                 fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -364,7 +374,7 @@ private fun MiniFirmwareScreen(
             if(hasAbove) {
                 Text(
                     text = "^ more",
-                    color = accent.copy(alpha = 0.65f),
+                    color = dimAccent,
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -383,7 +393,7 @@ private fun MiniFirmwareScreen(
                 ) {
                     Text(
                         text = if(selected) "> [${item.glyph}] ${item.title}" else "  [${item.glyph}] ${item.title}",
-                        color = if(selected) Color.Black else accent,
+                        color = if(selected) MaterialTheme.colorScheme.onPrimary else accent,
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if(selected) FontWeight.Bold else FontWeight.Normal
@@ -395,7 +405,7 @@ private fun MiniFirmwareScreen(
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
                     text = "v more",
-                    color = accent.copy(alpha = 0.65f),
+                    color = dimAccent,
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.labelSmall
                 )

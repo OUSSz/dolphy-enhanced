@@ -64,6 +64,7 @@ import com.droid.dolphy.bluetooth.whisperpair.BluetoothAudioManager
 import com.droid.dolphy.bluetooth.whisperpair.DolphyPairExploit
 import com.droid.dolphy.bluetooth.whisperpair.FastPairExploit
 import com.droid.dolphy.bluetooth.whisperpair.hasGoogleFastPair
+import com.droid.dolphy.lightSafeColor
 import com.droid.dolphy.m3SegmentedItems
 import com.droid.dolphy.network.OuiDatabase
 import kotlinx.coroutines.delay
@@ -979,7 +980,7 @@ fun ListeningDialog(
 
                 if (recordingFile != null) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text(stringResource(R.string.audio_file_label, recordingFile ?: ""), style = MaterialTheme.typography.labelSmall, color = Color(0xFF4CAF50))
+                    Text(stringResource(R.string.audio_file_label, recordingFile ?: ""), style = MaterialTheme.typography.labelSmall, color = lightSafeColor(Color(0xFF4CAF50)))
                 }
             }
         }
