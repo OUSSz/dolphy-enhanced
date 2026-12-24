@@ -1031,21 +1031,27 @@ private fun textColor(style: String): Color {
 @Composable
 private fun parseColor(raw: String?): Color? {
     if (raw.isNullOrBlank()) return null
-    return try {
-        when (raw.lowercase()) {
-            "error", "red" -> lightSafeColor(Color(0xFFFF5252))
-            "primary", "accent" -> null
-            "muted", "secondary" ->
-                if (isLightTheme()) MaterialTheme.colorScheme.onSurfaceVariant
-                else Color.White.copy(0.6f)
-            "success", "green" -> lightSafeColor(Color(0xFF69F0AE))
-            "warning", "orange" -> lightSafeColor(Color(0xFFFFAB40))
-            else -> lightSafeColor(
-                Color(AndroidColor.parseColor(if (raw.startsWith("#")) raw else "#$raw"))
-            )
-        }
-    } catch (_: Exception) {
-        null
+    val key = raw.lowercase()
+    // "primary"/"accent" returns null so callers fall back to the
+    // contrast-safe scheme primary; "muted"/"secondary" is already a
+    // scheme colour, so it needs no darkening.
+    if (key == "primary" || key == "accent") return null
+    if (key == "muted" || key == "secondary") {
+        return if (isLightTheme()) MaterialTheme.colorScheme.onSurfaceVariant
+        else Color.White.copy(0.6f)
     }
+    val base: Color = when (key) {
+        "error", "red" -> Color(0xFFFF5252)
+        "success", "green" -> Color(0xFF69F0AE)
+        "warning", "orange" -> Color(0xFFFFAB40)
+        // Only the hex parse can throw, so only it sits in a try-catch:
+        // composable calls must not sit inside a try-catch.
+        else -> try {
+            Color(AndroidColor.parseColor(if (raw.startsWith("#")) raw else "#$raw"))
+        } catch (_: Exception) {
+            return null
+        }
+    }
+    return lightSafeColor(base)
 }
 
