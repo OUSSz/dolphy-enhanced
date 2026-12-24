@@ -51,7 +51,7 @@ private data class HidQuickAction(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PcConsumerControlsSection(hidConnection: Connection) {
+internal fun PcConsumerControlsSection(hidConnection: Connection, layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY) {
     val scope = rememberCoroutineScope()
     var selectedPage by remember { mutableIntStateOf(0) }
     var search by remember { mutableStateOf("") }
@@ -155,7 +155,7 @@ internal fun PcConsumerControlsSection(hidConnection: Connection) {
                             onClick = {
                                 val value = textToSend
                                 scope.launch {
-                                    DuckyUtils.typeText(hidConnection, value)
+                                    DuckyUtils.typeText(hidConnection, value, layout)
                                     textToSend = ""
                                 }
                             },

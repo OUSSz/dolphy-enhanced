@@ -353,6 +353,11 @@ class HidKeyboardActivity : ComponentActivity(), KeyboardService.Listener {
                     val devices = deviceMap.value.values.toList().sortedWith(compareByDescending<BtDevice> { it.paired }.thenBy { it.name })
                     var selectedAddress by remember { mutableStateOf<String?>(null) }
                     var selectedName by remember { mutableStateOf<String?>(null) }
+                    var layout by remember { mutableStateOf(HidKeyboardLayout.load(settingsPrefs)) }
+                    val onLayoutChange: (HidKeyboardLayout) -> Unit = {
+                        layout = it
+                        HidKeyboardLayout.save(settingsPrefs, it)
+                    }
 
                     BackHandler(enabled = showKeyboard) {
                         if (controlScreenMode.value == ControlScreenMode.BadHid) {
@@ -366,7 +371,13 @@ class HidKeyboardActivity : ComponentActivity(), KeyboardService.Listener {
                         if (activeConn != null) {
                             if (controlScreenMode.value == ControlScreenMode.Pc) {
                                 Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
-                                    PcHidWorkspaceScreen(activeConn, capsLockState.value, onBack = { disconnectAndExitToOther() })
+                                    PcHidWorkspaceScreen(
+                                        activeConn,
+                                        capsLockState.value,
+                                        onBack = { disconnectAndExitToOther() },
+                                        layout = layout,
+                                        onLayoutChange = onLayoutChange,
+                                    )
                                 }
                             } else {
                                 Scaffold(
@@ -393,7 +404,9 @@ class HidKeyboardActivity : ComponentActivity(), KeyboardService.Listener {
                                             isBadHidMode = controlScreenMode.value == ControlScreenMode.BadHid,
                                             onModeChange = { isBad: Boolean ->
                                                 controlScreenMode.value = if (isBad) ControlScreenMode.BadHid else ControlScreenMode.Mobile
-                                            }
+                                            },
+                                            layout = layout,
+                                            onLayoutChange = onLayoutChange,
                                         )
                                     }
                                 }
@@ -517,6 +530,12 @@ class HidKeyboardActivity : ComponentActivity(), KeyboardService.Listener {
                                     cancelLongConnectingWarning()
                                 }
                             }
+
+                            HidKeyboardLayoutPicker(
+                                layout = layout,
+                                onLayoutChange = onLayoutChange,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
 
                             com.droid.dolphy.AccentButton(
                                 onClick = {

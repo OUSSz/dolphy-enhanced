@@ -183,6 +183,10 @@
     <string name="hid_import_ducky_hint">Импортируйте .txt с DuckyScript через кнопку +</string>
     <string name="hid_import_duckyscript">Импорт DuckyScript</string>
     <string name="hid_keyboard">Клавиатура</string>
+    <string name="hid_keyboard_layout">Раскладка клавиатуры</string>
+    <string name="hid_layout_azerty">AZERTY</string>
+    <string name="hid_layout_qwerty">QWERTY</string>
+    <string name="hid_layout_qwertz">QWERTZ</string>
     <string name="hid_long_connection_message">Подключение занимает больше 10 секунд. Перезапустите Bluetooth и заново откройте раздел HID клавиатура.</string>
     <string name="hid_long_connection_title">Долгое подключение</string>
     <string name="hid_menu">Меню</string>
