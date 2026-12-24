@@ -65,3 +65,30 @@
 # --- Chaquopy ----------------------------------------------------------------
 -keep class com.chaquo.python.** { *; }
 -dontwarn com.chaquo.python.**
+
+# --- Baseline profile (item 19) ---------------------------------------------
+# `app/src/main/baseline-prof.txt` is packaged by AGP and installed on
+# first launch by androidx.profileinstaller, so sideloaded APKs get the
+# startup profile too (Google Play applies it itself). The installer is
+# only reachable through the androidx.startup initializer merged from its
+# manifest, so keep it explicitly instead of relying on transitive
+# consumer rules.
+-keep class androidx.profileinstaller.** { *; }
+-dontwarn androidx.profileinstaller.**
+#
+# Audit note (item 19): the rest of this file already covers everything
+# the release build's reflection/serialization users need, so no other
+# rule was added or narrowed:
+# - kotlinx.serialization models: the rules above (per the library docs).
+# - Room entities/DAOs: kept above.
+# - PluginReflection loads plugin classes by name from plugin DEX files
+#   (not app code) and reflects over app plugin APIs: covered by the
+#   `com.droid.dolphy.plugin.**` keep.
+# - PluginIcons loads `androidx.compose.material.icons.*` Kt classes by
+#   name: covered by the `androidx.compose.material.icons.**` keep.
+# - Chaquopy, Rhino, Ktor/Netty, Shizuku: kept above.
+# - The broad `com.droid.dolphy.**` keep stays: plugins reflect over app
+#   classes by name, so narrowing it would break the plugin system.
+# - No extra keep is needed for the profile itself: every class it names
+#   is genuinely referenced on the launch path, so R8 keeps it naturally,
+#   and AGP remaps the profile through the R8 mapping file.

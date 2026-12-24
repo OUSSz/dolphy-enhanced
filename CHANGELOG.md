@@ -8,6 +8,27 @@ and the project uses `versionCode = MAJOR * 10 + MINOR` (`3.9` → `39`).
 
 ### Added
 
+- **Baseline profile + R8 rules for startup (#19).** `app/src/main/baseline-prof.txt`
+  is a hand-written startup profile covering the launch path only:
+  `DolphyApplication.onCreate` (plugin system init, `AppLocale`), `MainActivity`
+  (permissions, `DolphyRepository`, `UsbIrManager`, IR index warm-up), the
+  splash / consent / first-screen composition (`MainScreen`, `MainScaffold`,
+  the Bluetooth first screen, or the Functions screen when that is the saved
+  start destination) and the theme/backdrop code the first frame needs. The
+  libraries (Compose, Material 3, Navigation, Activity) ship their own
+  profiles in their AARs and AGP merges those, so this file lists app code
+  only — 14 `HSP` method rules whose signatures were verified against the
+  sources, plus class rules. `androidx.profileinstaller:profileinstaller:1.4.1`
+  is now a dependency so the profile is installed on first launch for
+  sideloaded APKs too (Google Play applies it itself); its startup
+  initializer runs automatically, no code change. `proguard-rules.pro` gained
+  an explicit keep for the installer and an audit note: the existing rules
+  already cover every reflection/serialization user (Room, kotlinx.serialization,
+  Chaquopy, Rhino, Ktor, Shizuku, plugin reflection over app classes,
+  material-icons classes loaded by name), and the broad `com.droid.dolphy.**`
+  keep stays because plugins reflect over app classes by name. Startup-time
+  improvement was not measured — there is no device benchmark in CI; the
+  deliverable is the profile plus the rules plus a green build.
 - **BLE scanner: OUI/company resolution (#11).** Every discovered BLE
   device now shows its manufacturer next to it in the scanner list,
   resolved offline from the first three octets of its MAC address
