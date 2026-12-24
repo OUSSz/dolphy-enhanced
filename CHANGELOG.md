@@ -8,6 +8,14 @@ and the project uses `versionCode = MAJOR * 10 + MINOR` (`3.9` → `39`).
 
 ### Added
 
+- **Configurable shortcut widget.** A new home-screen widget opens any module
+  instead of the fixed BLE spam widget: placing it asks which module it
+  should open (all 20 built-in modules, grouped by section), and the pencil
+  button on the widget — or the launcher's Reconfigure action on Android
+  12+ — changes the choice afterwards. Each widget keeps its own choice; a
+  widget that was never configured shows a prompt and opens the picker. The
+  HID keyboard opens its own activity directly, every other module opens
+  through `MainActivity`'s `EXTRA_NAV_ROUTE` deep link.
 - **IR pack manifest + SHA-256 verification (#2).** The downloadable IR
   pack is now described by a manifest, `app/src/main/res/raw/ir_pack_manifest.json`
   (pack URL, version `v1`, expected SHA-256, size), which `IrPackStore`
