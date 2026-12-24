@@ -538,7 +538,10 @@ fun OtherScreen(navController: NavController, spamViewModel: SpamViewModel) {
                                                         )
                                                     }
                                                 }
-                                            ),
+                                            )
+                                            // Item 18: the section copy of the card — the one
+                                            // that morphs into the screen it opens.
+                                            .functionCardSharedBounds(item.route),
                                         onClick = { onCardClicked(item) }
                                     )
 
@@ -1116,6 +1119,9 @@ fun OtherScreen(navController: NavController, spamViewModel: SpamViewModel) {
                                             }
                                         } else Modifier
                                     )
+                                    // Item 18: the section copy of the card — the one
+                                    // that morphs into the screen it opens.
+                                    .functionCardSharedBounds(item.route)
                             )
                         }
                     }
@@ -1309,7 +1315,10 @@ fun OtherScreen(navController: NavController, spamViewModel: SpamViewModel) {
                                             if (isBeingDragged) {
                                                 Modifier.border(2.dp, accent, RoundedCornerShape(16.dp))
                                             } else Modifier
-                                        ),
+                                        )
+                                        // Item 18: the section copy of the card — the one
+                                        // that morphs into the screen it opens.
+                                        .functionCardSharedBounds(item.route),
                                     onClick = {
                                         onCardClicked(item)
                                     },
