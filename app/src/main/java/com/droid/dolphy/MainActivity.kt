@@ -1122,6 +1122,12 @@ fun MainScaffold(
             bottomHeightPx = if (performanceModeEnabled) 0f else bottomBlurHeight,
             blurRadius = 18f
         ) {
+        // Item 18: predictive back + shared-element transitions. The
+        // SharedTransitionLayout must wrap the NavHost whose destinations
+        // share elements (Functions grid <-> screens); the scope is handed
+        // to the grid cards and destinations through LocalSharedTransitionScope.
+        SharedTransitionLayout {
+            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
         NavHost(
             navController = screenNavController,
             startDestination = if (appStyleMode == 1) "other" else "bluetooth",
@@ -1151,74 +1157,74 @@ fun MainScaffold(
                 ) ?: if (expressiveEnabled) expressivePopExitTransition() else cornerPopExitTransition()
             }
         ) {
-            composable(
+            functionDestination(
                 "bluetooth"
             ) {
                 BluetoothContainerScreen(spamViewModel, screenNavController)
             }
-            composable(
+            functionDestination(
                 "settings"
             ) { SettingsScreen(spamViewModel, dolphyViewModel, screenNavController) }
-            composable(
+            functionDestination(
                 "other"
             ) { OtherScreen(screenNavController, spamViewModel) }
 
-            composable("bluetooth_whisperpair") {
+            functionDestination("bluetooth_whisperpair") {
                 com.droid.dolphy.bluetooth.whisperpair.WhisperPairBluetoothScreen(
                     navController = screenNavController
                 )
             }
-            composable("other/bluetooth_whisperpair") {
+            functionDestination("other/bluetooth_whisperpair") {
                 com.droid.dolphy.bluetooth.whisperpair.WhisperPairBluetoothScreen(
                     navController = screenNavController
                 )
             }
-            composable("other/bluetooth_jammer") {
+            functionDestination("other/bluetooth_jammer") {
                 val accent = MaterialTheme.colorScheme.primary
                 BluetoothJammerScanScreen(
                     onBack = { screenNavController.popBackStack() },
                     accentColor = accent
                 )
             }
-            composable("ble_spam_screen") {
+            functionDestination("ble_spam_screen") {
                 BleSpamFullScreen(
                     viewModel = spamViewModel,
                     navController = screenNavController,
                     onBack = { screenNavController.popBackStack() }
                 )
             }
-            composable("bond_spam_screen") {
+            functionDestination("bond_spam_screen") {
                 BondSpamScreen(
                     viewModel = spamViewModel,
                     onBack = { screenNavController.popBackStack() }
                 )
             }
-            composable("customize_animations") {
+            functionDestination("customize_animations") {
                 CustomizeAnimationsScreen(onBack = { screenNavController.popBackStack() })
             }
 
-            composable("network_diagnostic_hub") { NetworkDiagnosticHubScreen(screenNavController) }
-            composable("other/network_diagnostic_hub") { NetworkDiagnosticHubScreen(screenNavController) }
-            composable("wifi_scanner") { WifiScannerScreen(screenNavController) }
-            composable("other/wifi_scanner") { WifiScannerScreen(screenNavController) }
-            composable("lan_scanner") { LanToolsScreen(screenNavController) }
-            composable("other/lan_scanner") { LanToolsScreen(screenNavController) }
-            composable("lan_scanner_run") { LanScannerScreen(screenNavController) }
-            composable("other/lan_scanner_run") { LanScannerScreen(screenNavController) }
-            composable("lan_camera_scan") { CameraNetworkScanScreen(screenNavController) }
-            composable("other/lan_camera_scan") { CameraNetworkScanScreen(screenNavController) }
-            composable("lan_camera_results") { CameraNetworkResultsScreen(screenNavController) }
-            composable("other/lan_camera_results") { CameraNetworkResultsScreen(screenNavController) }
-            composable("my_cam") { MyCamScreen(screenNavController) }
-            composable("other/my_cam") { MyCamScreen(screenNavController) }
-            composable("wifi_print") { WifiPrintScreen(screenNavController) }
-            composable("other/wifi_print") { WifiPrintScreen(screenNavController) }
-            composable("smarttv_cast") { SmartTvCastScreen(screenNavController) }
-            composable("other/smarttv_cast") { SmartTvCastScreen(screenNavController) }
+            functionDestination("network_diagnostic_hub") { NetworkDiagnosticHubScreen(screenNavController) }
+            functionDestination("other/network_diagnostic_hub") { NetworkDiagnosticHubScreen(screenNavController) }
+            functionDestination("wifi_scanner") { WifiScannerScreen(screenNavController) }
+            functionDestination("other/wifi_scanner") { WifiScannerScreen(screenNavController) }
+            functionDestination("lan_scanner") { LanToolsScreen(screenNavController) }
+            functionDestination("other/lan_scanner") { LanToolsScreen(screenNavController) }
+            functionDestination("lan_scanner_run") { LanScannerScreen(screenNavController) }
+            functionDestination("other/lan_scanner_run") { LanScannerScreen(screenNavController) }
+            functionDestination("lan_camera_scan") { CameraNetworkScanScreen(screenNavController) }
+            functionDestination("other/lan_camera_scan") { CameraNetworkScanScreen(screenNavController) }
+            functionDestination("lan_camera_results") { CameraNetworkResultsScreen(screenNavController) }
+            functionDestination("other/lan_camera_results") { CameraNetworkResultsScreen(screenNavController) }
+            functionDestination("my_cam") { MyCamScreen(screenNavController) }
+            functionDestination("other/my_cam") { MyCamScreen(screenNavController) }
+            functionDestination("wifi_print") { WifiPrintScreen(screenNavController) }
+            functionDestination("other/wifi_print") { WifiPrintScreen(screenNavController) }
+            functionDestination("smarttv_cast") { SmartTvCastScreen(screenNavController) }
+            functionDestination("other/smarttv_cast") { SmartTvCastScreen(screenNavController) }
 
-            composable("ble_section/{section}") { backStackEntry ->
-                val sectionRoute = backStackEntry.arguments?.getString("section") ?: return@composable
-                val section = bleSectionFromRoute(sectionRoute) ?: return@composable
+            functionDestination("ble_section/{section}") { backStackEntry ->
+                val sectionRoute = backStackEntry.arguments?.getString("section") ?: return@functionDestination
+                val section = bleSectionFromRoute(sectionRoute) ?: return@functionDestination
                 BleSectionScreen(
                     section = section,
                     onBack = {
@@ -1228,162 +1234,162 @@ fun MainScaffold(
                     }
                 )
             }
-            composable("nfc_tools") { NfcToolsScreen(screenNavController) }
-            composable("other/nfc_tools") { NfcToolsScreen(screenNavController) }
-            composable("other/card_database") { CardCatalogScreen(screenNavController) }
-            composable("other/ai_module") { AiModuleScreen(screenNavController) }
-            composable("nfc_erase") { NfcEraseScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_erase") { NfcEraseScreen(screenNavController, nfcViewModel) }
-            composable("nfc_write_menu") { NfcWriteMenuScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_write_menu") { NfcWriteMenuScreen(screenNavController, nfcViewModel) }
-            composable("nfc_write_contact") { NfcWriteContactScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_write_contact") { NfcWriteContactScreen(screenNavController, nfcViewModel) }
-            composable("nfc_write_wait") { NfcWriteWaitScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_write_wait") { NfcWriteWaitScreen(screenNavController, nfcViewModel) }
-            composable(
+            functionDestination("nfc_tools") { NfcToolsScreen(screenNavController) }
+            functionDestination("other/nfc_tools") { NfcToolsScreen(screenNavController) }
+            functionDestination("other/card_database") { CardCatalogScreen(screenNavController) }
+            functionDestination("other/ai_module") { AiModuleScreen(screenNavController) }
+            functionDestination("nfc_erase") { NfcEraseScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_erase") { NfcEraseScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_write_menu") { NfcWriteMenuScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_write_menu") { NfcWriteMenuScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_write_contact") { NfcWriteContactScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_write_contact") { NfcWriteContactScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_write_wait") { NfcWriteWaitScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_write_wait") { NfcWriteWaitScreen(screenNavController, nfcViewModel) }
+            functionDestination(
                 route = "nfc_write_form/{kind}",
                 arguments = listOf(navArgument("kind") { type = NavType.StringType }),
             ) { backStackEntry ->
-                val kind = backStackEntry.arguments?.getString("kind") ?: return@composable
+                val kind = backStackEntry.arguments?.getString("kind") ?: return@functionDestination
                 NfcWriteFormScreen(kind, screenNavController, nfcViewModel)
             }
-            composable(
+            functionDestination(
                 route = "other/nfc_write_form/{kind}",
                 arguments = listOf(navArgument("kind") { type = NavType.StringType }),
             ) { backStackEntry ->
-                val kind = backStackEntry.arguments?.getString("kind") ?: return@composable
+                val kind = backStackEntry.arguments?.getString("kind") ?: return@functionDestination
                 NfcWriteFormScreen(kind, screenNavController, nfcViewModel)
             }
-            composable("nfc_wait") { NfcWaitScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_wait") { NfcWaitScreen(screenNavController, nfcViewModel) }
-            composable("nfc_history") { NfcHistoryScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_history") { NfcHistoryScreen(screenNavController, nfcViewModel) }
-            composable("nfc_emulator_list") { NfcTagEmulationListScreen(screenNavController) }
-            composable("other/nfc_emulator_list") { NfcTagEmulationListScreen(screenNavController) }
-            composable("nfc_emulator_run/{id}") { backStackEntry ->
-                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@composable
+            functionDestination("nfc_wait") { NfcWaitScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_wait") { NfcWaitScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_history") { NfcHistoryScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_history") { NfcHistoryScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_emulator_list") { NfcTagEmulationListScreen(screenNavController) }
+            functionDestination("other/nfc_emulator_list") { NfcTagEmulationListScreen(screenNavController) }
+            functionDestination("nfc_emulator_run/{id}") { backStackEntry ->
+                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@functionDestination
                 NfcTagEmulationRunScreen(screenNavController, id)
             }
-            composable("other/nfc_emulator_run/{id}") { backStackEntry ->
-                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@composable
+            functionDestination("other/nfc_emulator_run/{id}") { backStackEntry ->
+                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@functionDestination
                 NfcTagEmulationRunScreen(screenNavController, id)
             }
-            composable("nfc_result/{id}") { backStackEntry ->
-                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@composable
+            functionDestination("nfc_result/{id}") { backStackEntry ->
+                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@functionDestination
                 NfcResultScreen(screenNavController, nfcViewModel, id)
             }
-            composable("other/nfc_result/{id}") { backStackEntry ->
-                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@composable
+            functionDestination("other/nfc_result/{id}") { backStackEntry ->
+                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@functionDestination
                 NfcResultScreen(screenNavController, nfcViewModel, id)
             }
-            composable("nfc_master_key") { NfcMasterKeyScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_master_key") { NfcMasterKeyScreen(screenNavController, nfcViewModel) }
-            composable("nfc_audio_spoofer") {
+            functionDestination("nfc_master_key") { NfcMasterKeyScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_master_key") { NfcMasterKeyScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_audio_spoofer") {
                 val accentColor = MaterialTheme.colorScheme.primary
                 NfcAudioSpooferScreen(screenNavController, accentColor = accentColor)
             }
-            composable("other/nfc_audio_spoofer") {
+            functionDestination("other/nfc_audio_spoofer") {
                 val accentColor = MaterialTheme.colorScheme.primary
                 NfcAudioSpooferScreen(screenNavController, accentColor = accentColor)
             }
-            composable("nfc_trolls") {
+            functionDestination("nfc_trolls") {
                 com.droid.dolphy.nfc.ui.NfcTrollsScreen(screenNavController)
             }
-            composable("other/nfc_trolls") {
+            functionDestination("other/nfc_trolls") {
                 com.droid.dolphy.nfc.ui.NfcTrollsScreen(screenNavController)
             }
 
-            composable("other/dolphy_chat") {
+            functionDestination("other/dolphy_chat") {
                 com.droid.dolphy.chat.GlobalChatScreen(screenNavController)
             }
-            composable("other/dolphy_chat_main/{userName}") { backStackEntry ->
-                val userName = backStackEntry.arguments?.getString("userName") ?: return@composable
+            functionDestination("other/dolphy_chat_main/{userName}") { backStackEntry ->
+                val userName = backStackEntry.arguments?.getString("userName") ?: return@functionDestination
                 com.droid.dolphy.chat.DolphyChatMainScreen(userName, screenNavController)
             }
-            composable("other/dolphy_chat_global") {
+            functionDestination("other/dolphy_chat_global") {
                 com.droid.dolphy.chat.GlobalChatScreen(screenNavController)
             }
-            composable("other/dolphy_chat_conversation/{userId}/{userName}") { backStackEntry ->
-                val userId = backStackEntry.arguments?.getString("userId") ?: return@composable
-                val userName = backStackEntry.arguments?.getString("userName") ?: return@composable
+            functionDestination("other/dolphy_chat_conversation/{userId}/{userName}") { backStackEntry ->
+                val userId = backStackEntry.arguments?.getString("userId") ?: return@functionDestination
+                val userName = backStackEntry.arguments?.getString("userName") ?: return@functionDestination
                 com.droid.dolphy.chat.DolphyChatConversationScreen(userId, userName, screenNavController)
             }
 
-            composable("ir_tv_home") { IRTvHome(screenNavController) }
-            composable("other/ir_tv_home") { IRTvHome(screenNavController) }
-            composable("ir_flipper_home") { IRFlipperHome(screenNavController) }
-            composable("other/ir_flipper_home") { IRFlipperHome(screenNavController) }
-            composable("ir_favorites") { IrFavoritesScreen(screenNavController) }
-            composable("other/ir_favorites") { IrFavoritesScreen(screenNavController) }
-            composable("user_ir_remotes") { UserIrRemotesScreen(screenNavController) }
-            composable("other/user_ir_remotes") { UserIrRemotesScreen(screenNavController) }
-            composable("user_ir_remote/{remoteId}") { backStackEntry ->
+            functionDestination("ir_tv_home") { IRTvHome(screenNavController) }
+            functionDestination("other/ir_tv_home") { IRTvHome(screenNavController) }
+            functionDestination("ir_flipper_home") { IRFlipperHome(screenNavController) }
+            functionDestination("other/ir_flipper_home") { IRFlipperHome(screenNavController) }
+            functionDestination("ir_favorites") { IrFavoritesScreen(screenNavController) }
+            functionDestination("other/ir_favorites") { IrFavoritesScreen(screenNavController) }
+            functionDestination("user_ir_remotes") { UserIrRemotesScreen(screenNavController) }
+            functionDestination("other/user_ir_remotes") { UserIrRemotesScreen(screenNavController) }
+            functionDestination("user_ir_remote/{remoteId}") { backStackEntry ->
                 val remoteId = backStackEntry.arguments?.getString("remoteId") ?: ""
                 UserIrRemoteScreen(screenNavController, remoteId)
             }
-            composable("other/user_ir_remote/{remoteId}") { backStackEntry ->
+            functionDestination("other/user_ir_remote/{remoteId}") { backStackEntry ->
                 val remoteId = backStackEntry.arguments?.getString("remoteId") ?: ""
                 UserIrRemoteScreen(screenNavController, remoteId)
             }
-            composable("ir_storm") { IRStormScreen(screenNavController) }
-            composable("other/ir_storm") { IRStormScreen(screenNavController) }
-            composable("ir_jammer") { IRJammerScreen(screenNavController) }
-            composable("other/ir_jammer") { IRJammerScreen(screenNavController) }
-            composable("universal_remotes_home") { UniversalRemotesHomeScreen(screenNavController) }
-            composable("other/universal_remotes_home") { UniversalRemotesHomeScreen(screenNavController) }
-            composable("universal_remote/{categoryId}") { backStackEntry ->
+            functionDestination("ir_storm") { IRStormScreen(screenNavController) }
+            functionDestination("other/ir_storm") { IRStormScreen(screenNavController) }
+            functionDestination("ir_jammer") { IRJammerScreen(screenNavController) }
+            functionDestination("other/ir_jammer") { IRJammerScreen(screenNavController) }
+            functionDestination("universal_remotes_home") { UniversalRemotesHomeScreen(screenNavController) }
+            functionDestination("other/universal_remotes_home") { UniversalRemotesHomeScreen(screenNavController) }
+            functionDestination("universal_remote/{categoryId}") { backStackEntry ->
                 val categoryId = backStackEntry.arguments?.getString("categoryId") ?: ""
                 UniversalRemoteCategoryScreen(screenNavController, categoryId)
             }
-            composable("other/universal_remote/{categoryId}") { backStackEntry ->
+            functionDestination("other/universal_remote/{categoryId}") { backStackEntry ->
                 val categoryId = backStackEntry.arguments?.getString("categoryId") ?: ""
                 UniversalRemoteCategoryScreen(screenNavController, categoryId)
             }
 
-            composable("tv_brand/{brandEnc}") { backStackEntry ->
+            functionDestination("tv_brand/{brandEnc}") { backStackEntry ->
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 TVBrandScreen(screenNavController, brand)
             }
-            composable("other/tv_brand/{brandEnc}") { backStackEntry ->
+            functionDestination("other/tv_brand/{brandEnc}") { backStackEntry ->
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 TVBrandScreen(screenNavController, brand)
             }
-            composable("tv_remote/{brandEnc}/{remoteEnc}") { backStackEntry ->
+            functionDestination("tv_remote/{brandEnc}/{remoteEnc}") { backStackEntry ->
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 val remote = backStackEntry.arguments?.getString("remoteEnc") ?: ""
                 TVRemoteScreen(screenNavController, brand, remote)
             }
-            composable("other/tv_remote/{brandEnc}/{remoteEnc}") { backStackEntry ->
+            functionDestination("other/tv_remote/{brandEnc}/{remoteEnc}") { backStackEntry ->
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 val remote = backStackEntry.arguments?.getString("remoteEnc") ?: ""
                 TVRemoteScreen(screenNavController, brand, remote)
             }
 
-            composable("flipper_cat/{catEnc}") { backStackEntry ->
+            functionDestination("flipper_cat/{catEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 FlipperCategoryScreen(screenNavController, cat)
             }
-            composable("other/flipper_cat/{catEnc}") { backStackEntry ->
+            functionDestination("other/flipper_cat/{catEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 FlipperCategoryScreen(screenNavController, cat)
             }
-            composable("flipper_brand/{catEnc}/{brandEnc}") { backStackEntry ->
+            functionDestination("flipper_brand/{catEnc}/{brandEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 FlipperBrandScreen(screenNavController, cat, brand)
             }
-            composable("other/flipper_brand/{catEnc}/{brandEnc}") { backStackEntry ->
+            functionDestination("other/flipper_brand/{catEnc}/{brandEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 FlipperBrandScreen(screenNavController, cat, brand)
             }
-            composable("flipper_remote/{catEnc}/{brandEnc}/{remoteEnc}") { backStackEntry ->
+            functionDestination("flipper_remote/{catEnc}/{brandEnc}/{remoteEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 val remote = backStackEntry.arguments?.getString("remoteEnc") ?: ""
                 FlipperRemoteScreen(screenNavController, cat, brand, remote)
             }
-            composable("other/flipper_remote/{catEnc}/{brandEnc}/{remoteEnc}") { backStackEntry ->
+            functionDestination("other/flipper_remote/{catEnc}/{brandEnc}/{remoteEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 val remote = backStackEntry.arguments?.getString("remoteEnc") ?: ""
@@ -1391,38 +1397,38 @@ fun MainScaffold(
             }
 
 
-            composable("qr_tools") { QrToolsScreen(screenNavController) }
-            composable("other/qr_tools") { QrToolsScreen(screenNavController) }
-            composable("qr_generator_main") { QrGeneratorMainScreen(screenNavController) }
-            composable("other/qr_generator_main") { QrGeneratorMainScreen(screenNavController) }
-            composable("qr_batch") { QrBatchScreen(screenNavController) }
-            composable("other/qr_batch") { QrBatchScreen(screenNavController) }
-            composable("qr_audio_spoofer") { QrAudioSpooferScreen(screenNavController) }
-            composable("other/qr_audio_spoofer") { QrAudioSpooferScreen(screenNavController) }
-            composable("qr_detail/{qrId}") { backStackEntry ->
+            functionDestination("qr_tools") { QrToolsScreen(screenNavController) }
+            functionDestination("other/qr_tools") { QrToolsScreen(screenNavController) }
+            functionDestination("qr_generator_main") { QrGeneratorMainScreen(screenNavController) }
+            functionDestination("other/qr_generator_main") { QrGeneratorMainScreen(screenNavController) }
+            functionDestination("qr_batch") { QrBatchScreen(screenNavController) }
+            functionDestination("other/qr_batch") { QrBatchScreen(screenNavController) }
+            functionDestination("qr_audio_spoofer") { QrAudioSpooferScreen(screenNavController) }
+            functionDestination("other/qr_audio_spoofer") { QrAudioSpooferScreen(screenNavController) }
+            functionDestination("qr_detail/{qrId}") { backStackEntry ->
                 val qrId = backStackEntry.arguments?.getString("qrId") ?: ""
                 QrDetailScreen(qrId, screenNavController)
             }
-            composable("other/qr_detail/{qrId}") { backStackEntry ->
+            functionDestination("other/qr_detail/{qrId}") { backStackEntry ->
                 val qrId = backStackEntry.arguments?.getString("qrId") ?: ""
                 QrDetailScreen(qrId, screenNavController)
             }
-            composable("audio_scanner") { AudioScannerScreen(screenNavController) }
-            composable("other/audio_scanner") { AudioScannerScreen(screenNavController) }
-            composable("other/scooter_hack") {
+            functionDestination("audio_scanner") { AudioScannerScreen(screenNavController) }
+            functionDestination("other/audio_scanner") { AudioScannerScreen(screenNavController) }
+            functionDestination("other/scooter_hack") {
                 com.droid.dolphy.scooter.ScooterHackScreen(screenNavController)
             }
-            composable("nrf_scanner") {
+            functionDestination("nrf_scanner") {
                 val context = LocalContext.current
                 com.droid.dolphy.nrf.NrfScannerScreen(context, screenNavController)
             }
-            composable("other/nrf_scanner") {
+            functionDestination("other/nrf_scanner") {
                 val context = LocalContext.current
                 com.droid.dolphy.nrf.NrfScannerScreen(context, screenNavController)
             }
-            composable("bt_audio_stress_scan") { BtAudioStressScanScreen(screenNavController) }
-            composable("other/bt_audio_stress_scan") { BtAudioStressScanScreen(screenNavController) }
-            composable(
+            functionDestination("bt_audio_stress_scan") { BtAudioStressScanScreen(screenNavController) }
+            functionDestination("other/bt_audio_stress_scan") { BtAudioStressScanScreen(screenNavController) }
+            functionDestination(
                 "bt_audio_stress_run/{name}/{address}/{rssi}",
                 arguments = listOf(
                     navArgument("name") { type = NavType.StringType },
@@ -1437,7 +1443,7 @@ fun MainScaffold(
                     initialRssi = backStackEntry.arguments?.getInt("rssi") ?: 0
                 )
             }
-            composable(
+            functionDestination(
                 "other/bt_audio_stress_run/{name}/{address}/{rssi}",
                 arguments = listOf(
                     navArgument("name") { type = NavType.StringType },
@@ -1453,7 +1459,7 @@ fun MainScaffold(
                 )
             }
 
-            composable(
+            functionDestination(
                 route = "plugin/{pluginId}/{screenId}",
                 arguments = listOf(
                     navArgument("pluginId") { type = NavType.StringType },
@@ -1469,28 +1475,30 @@ fun MainScaffold(
                 )
             }
 
-            composable("plugin_manager") {
+            functionDestination("plugin_manager") {
                 PluginManagerScreen(navController = screenNavController)
             }
 
-            composable("plugin_security") {
+            functionDestination("plugin_security") {
                 com.droid.dolphy.plugin.ui.PluginSecurityScreen(navController = screenNavController)
             }
 
-            composable("plugin_about") {
+            functionDestination("plugin_about") {
                 PluginAboutScreen(navController = screenNavController)
             }
 
-            composable("plugin_install_helper") {
+            functionDestination("plugin_install_helper") {
                 PluginManagerScreen(navController = screenNavController)
             }
-            composable("plugin_file_preview") {
+            functionDestination("plugin_file_preview") {
                 val pluginPreviewUri = screenNavController.previousBackStackEntry
                     ?.savedStateHandle
                     ?.get<String>("plugin_preview_uri")
                 PluginPreviewScreen(pluginPreviewUri) {
                     screenNavController.popBackStack()
                 }
+            }
+        }
             }
         }
         }
