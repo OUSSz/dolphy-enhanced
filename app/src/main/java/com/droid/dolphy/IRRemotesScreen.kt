@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.filled.Stop
@@ -41,6 +42,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextField
@@ -227,6 +229,85 @@ object IrFavoriteStore {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_FAVORITES_JSON, array.toString())
+            .apply()
+    }
+}
+
+/**
+ * The remotes the user opened most recently, most recent first, capped at
+ * [MAX_RECENT]. Backed by SharedPreferences as JSON, like [IrFavoriteStore].
+ * Recorded when a remote screen is opened, whatever route led to it, so the
+ * Flipper home screen can offer a "recently used" shortcut row.
+ */
+data class IrRecentRemote(
+    val title: String,
+    val subtitle: String,
+    val route: String
+)
+
+internal fun updateRecentList(
+    current: List<IrRecentRemote>,
+    entry: IrRecentRemote,
+    max: Int = IrRecentStore.MAX_RECENT
+): List<IrRecentRemote> {
+    if (entry.title.isBlank() || entry.route.isBlank()) return current
+    return (listOf(entry) + current.filter { it.route != entry.route }).take(max)
+}
+
+object IrRecentStore {
+    const val MAX_RECENT = 10
+    private const val PREFS_NAME = "DolphyPrefs"
+    private const val KEY_RECENT_JSON = "ir_recent_remotes_json"
+    private val recentList = mutableStateListOf<IrRecentRemote>()
+    private var loaded = false
+
+    fun recent(): List<IrRecentRemote> = recentList
+
+    fun ensureLoaded(context: Context) {
+        if (loaded) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val array = runCatching {
+            JSONArray(prefs.getString(KEY_RECENT_JSON, "[]") ?: "[]")
+        }.getOrElse { JSONArray() }
+        val restored = buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val recent = IrRecentRemote(
+                    title = item.optString("title"),
+                    subtitle = item.optString("subtitle"),
+                    route = item.optString("route")
+                )
+                if (recent.title.isNotBlank() && recent.route.isNotBlank()) {
+                    add(recent)
+                }
+            }
+        }
+        recentList.clear()
+        recentList.addAll(restored.take(MAX_RECENT))
+        loaded = true
+    }
+
+    fun record(context: Context, entry: IrRecentRemote) {
+        ensureLoaded(context)
+        val updated = updateRecentList(recentList, entry)
+        if (updated == recentList) return
+        recentList.clear()
+        recentList.addAll(updated)
+        persist(context)
+    }
+
+    private fun persist(context: Context) {
+        val array = JSONArray()
+        recentList.forEach { recent ->
+            array.put(JSONObject().apply {
+                put("title", recent.title)
+                put("subtitle", recent.subtitle)
+                put("route", recent.route)
+            })
+        }
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_RECENT_JSON, array.toString())
             .apply()
     }
 }
@@ -1093,6 +1174,39 @@ fun hasIrEmitter(context: Context): Boolean {
 
 private val irListsBottomPadding = 220.dp
 
+/**
+ * The rounded search field shared by the IR remote screens (brand search,
+ * model search, smart search). Same look everywhere so a search field is
+ * recognisable at a glance.
+ */
+@Composable
+private fun IrSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.cd_search)) },
+        singleLine = true,
+        shape = RoundedCornerShape(28.dp),
+        colors = androidx.compose.material3.TextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            errorContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent
+        )
+    )
+}
+
 @Composable
 fun IRTvHome(navController: NavController) {
     val bottomScrollPadding = irListsBottomPadding
@@ -1137,24 +1251,10 @@ fun IRTvHome(navController: NavController) {
             verticalArrangement = Arrangement.spacedBy(M3SegmentedListItemSpacing)
         ) {
             item {
-                TextField(
+                IrSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    placeholder = { Text(stringResource(R.string.ir_search_brand)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.cd_search)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    colors = androidx.compose.material3.TextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        errorContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    )
+                    placeholder = stringResource(R.string.ir_search_brand)
                 )
             }
             if (filteredBrands.isEmpty()) {
@@ -1185,20 +1285,44 @@ fun IRFlipperHome(navController: NavController) {
     val context = LocalContext.current
     val res = context.resources
     var categories by remember { mutableStateOf<List<String>?>(null) }
+    var flipperIndex by remember { mutableStateOf<Map<String, Map<String, String>>?>(null) }
     var packReloadKey by remember { mutableStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<FlipperSearchResult>>(emptyList()) }
+    // Structured filters for the search: device type first, then brand inside it.
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var selectedBrand by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(packReloadKey) {
         withContext(Dispatchers.IO) {
-            categories = IrRepository.getFlipperIndex(context).keys
+            val index = IrRepository.getFlipperIndex(context)
+            flipperIndex = index
+            categories = index.keys
                 .map { it.substringBefore('/') }
                 .distinct()
                 .sorted()
         }
+        IrRecentStore.ensureLoaded(context)
     }
 
-    LaunchedEffect(searchQuery) {
+    // Brands available inside the selected device type, for the brand filter row.
+    val filterBrands = remember(flipperIndex, selectedCategory) {
+        val cat = selectedCategory ?: return@remember emptyList<String>()
+        flipperIndex.orEmpty().keys
+            .filter { it.startsWith("$cat/") }
+            .map { it.substringAfter("$cat/") }
+            .distinct()
+            .sorted()
+    }
+
+    // Models of the selected brand, for inline brand -> model browsing.
+    val filterModels = remember(flipperIndex, selectedCategory, selectedBrand) {
+        val cat = selectedCategory ?: return@remember emptyList<String>()
+        val brand = selectedBrand ?: return@remember emptyList<String>()
+        flipperIndex.orEmpty()["$cat/$brand"]?.keys?.sorted().orEmpty()
+    }
+
+    LaunchedEffect(searchQuery, selectedCategory, selectedBrand) {
         val query = searchQuery
         if (query.isBlank()) {
             searchResults = emptyList()
@@ -1206,7 +1330,7 @@ fun IRFlipperHome(navController: NavController) {
         }
         delay(250)
         val results = withContext(Dispatchers.IO) {
-            findFlipperRemotes(context, query, limit = 40)
+            findFlipperRemotes(context, query, limit = 40, category = selectedCategory, brand = selectedBrand)
         }
         searchResults = results
     }
@@ -1231,7 +1355,12 @@ fun IRFlipperHome(navController: NavController) {
     val notFound = stringResource(R.string.ir_not_found)
     val flipperTitle = stringResource(R.string.ir_flipper_remotes)
     val smartSearch = stringResource(R.string.ir_smart_search)
-    val searchCd = stringResource(R.string.cd_search)
+    val allLabel = stringResource(R.string.card_db_all)
+    val deviceTypeLabel = stringResource(R.string.ir_filter_device_type)
+    val brandLabel = stringResource(R.string.ir_filter_brand)
+    val recentlyUsedLabel = stringResource(R.string.ir_recently_used)
+    // Snapshot state list: the section refreshes as soon as a remote is opened.
+    val recentRemotes = IrRecentStore.recent()
 
     val quickLinks = listOf(
         Triple(Icons.Default.Star, favTitle, "other/ir_favorites"),
@@ -1267,25 +1396,81 @@ fun IRFlipperHome(navController: NavController) {
             verticalArrangement = Arrangement.spacedBy(M3SegmentedListItemSpacing)
         ) {
             item {
-                TextField(
+                IrSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    placeholder = { Text(smartSearch) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = searchCd) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    colors = androidx.compose.material3.TextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        errorContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    )
+                    placeholder = smartSearch
                 )
+            }
+            // Device-type filter chips: narrow the search (and the browse
+            // below) to one kind of device, e.g. TVs, ACs or audio.
+            item {
+                Text(
+                    text = deviceTypeLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            item {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = selectedCategory == null,
+                            onClick = {
+                                selectedCategory = null
+                                selectedBrand = null
+                            },
+                            label = { Text(allLabel) }
+                        )
+                    }
+                    items(categories!!) { catId ->
+                        FilterChip(
+                            selected = selectedCategory == catId,
+                            onClick = {
+                                selectedCategory = if (selectedCategory == catId) null else catId
+                                selectedBrand = null
+                            },
+                            label = { Text(localizeFlipperCategory(res, catId)) }
+                        )
+                    }
+                }
+            }
+            // Brand filter chips, only once a device type is picked: the
+            // brands that actually have remotes for that device type.
+            if (selectedCategory != null) {
+                item {
+                    Text(
+                        text = brandLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                item {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        item {
+                            FilterChip(
+                                selected = selectedBrand == null,
+                                onClick = { selectedBrand = null },
+                                label = { Text(allLabel) }
+                            )
+                        }
+                        items(filterBrands) { brand ->
+                            FilterChip(
+                                selected = selectedBrand == brand,
+                                onClick = { selectedBrand = if (selectedBrand == brand) null else brand },
+                                label = { Text(brand) }
+                            )
+                        }
+                    }
+                }
             }
             m3SegmentedItems(quickLinks) { index, count, link ->
                 M3SegmentedListItem(
@@ -1327,7 +1512,82 @@ fun IRFlipperHome(navController: NavController) {
                         )
                     }
                 }
+            } else if (selectedBrand != null) {
+                // Device type + brand picked, no query: browse that brand's
+                // models right here instead of opening another screen.
+                if (filterModels.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(12.dp))
+                        SectionLabel(selectedBrand!!)
+                    }
+                    m3SegmentedItems(filterModels) { index, count, model ->
+                        M3SegmentedListItem(
+                            index = index,
+                            count = count,
+                            headline = model,
+                            supporting = "${localizeFlipperCategory(res, selectedCategory!!)} • $selectedBrand",
+                            onClick = {
+                                navController.navigate(
+                                    "flipper_remote/${Uri.encode(selectedCategory!!)}/${Uri.encode(selectedBrand!!)}/${Uri.encode(model)}"
+                                )
+                            },
+                        )
+                    }
+                } else {
+                    item {
+                        Text(
+                            text = notFound,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            } else if (selectedCategory != null) {
+                // Device type picked, no brand yet: browse its brands.
+                if (filterBrands.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(12.dp))
+                        SectionLabel(localizeFlipperCategory(res, selectedCategory!!))
+                    }
+                    m3SegmentedItems(filterBrands) { index, count, brand ->
+                        M3SegmentedListItem(
+                            index = index,
+                            count = count,
+                            headline = brand,
+                            leadingIcon = categoryIcon(selectedCategory!!),
+                            leadingIconTint = accent,
+                            onClick = { selectedBrand = brand },
+                        )
+                    }
+                } else {
+                    item {
+                        Text(
+                            text = notFound,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
             } else {
+                if (recentRemotes.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(12.dp))
+                        SectionLabel(recentlyUsedLabel)
+                    }
+                    m3SegmentedItems(recentRemotes) { index, count, recent ->
+                        M3SegmentedListItem(
+                            index = index,
+                            count = count,
+                            headline = recent.title,
+                            supporting = recent.subtitle,
+                            leadingIcon = Icons.Default.History,
+                            leadingIconTint = accent,
+                            onClick = { navController.navigate(recent.route) },
+                        )
+                    }
+                }
                 item {
                     Spacer(Modifier.height(12.dp))
                     SectionLabel(flipperTitle)
@@ -1347,7 +1607,7 @@ fun IRFlipperHome(navController: NavController) {
     }
 }
 
-private data class FlipperSearchResult(
+internal data class FlipperSearchResult(
     val category: String,
     val brand: String,
     val model: String,
@@ -1498,34 +1758,75 @@ private fun scoreMatch(tokens: Set<String>, category: String, brand: String, mod
     return score
 }
 
-private fun findFlipperRemotes(context: Context, query: String, limit: Int): List<FlipperSearchResult> {
-    val base = normalizeSearch(query)
-    val tokensRaw = base.split(" ").filter { it.isNotBlank() }.toMutableSet()
-    val translitEn = normalizeSearch(translitRuToEn(base))
-    val translitRu = normalizeSearch(translitEnToRu(base))
-    tokensRaw.addAll(translitEn.split(" ").filter { it.isNotBlank() })
-    tokensRaw.addAll(translitRu.split(" ").filter { it.isNotBlank() })
-    if (tokensRaw.isEmpty()) return emptyList()
-    val tokens = expandQueryAliases(tokensRaw)
-    val flIndex = IrRepository.getFlipperIndex(context)
+/**
+ * Pure search over a Flipper IR database index (`"category/brand" -> model -> path`).
+ * Brand, model and device type (category) come from the remote file paths, so
+ * no extra metadata file is needed: the index itself is the metadata.
+ *
+ * [category] narrows results to one device type (e.g. `tvs`, `acs`) and
+ * [brand] to one brand inside it; both are ignored when null. A blank query
+ * with a filter returns the filtered catalogue (best match first is
+ * meaningless without a query, so entries come back in model order); a query
+ * without a filter behaves like the historic keyword search.
+ */
+internal fun searchFlipperIndex(
+    index: Map<String, Map<String, String>>,
+    query: String,
+    limit: Int,
+    category: String? = null,
+    brand: String? = null
+): List<FlipperSearchResult> {
     val results = ArrayList<FlipperSearchResult>()
-    for ((catBrand, models) in flIndex) {
-        val category = catBrand.substringBefore('/')
-        val brand = catBrand.substringAfter('/')
-        val brandScoreBase = scoreMatch(tokens, category, brand, brand)
-        if (brandScoreBase <= 0 && tokens.any { it.length >= 4 }) {
+    for ((catBrand, models) in index) {
+        val entryCategory = catBrand.substringBefore('/')
+        val entryBrand = catBrand.substringAfter('/')
+        if (category != null && !entryCategory.equals(category, ignoreCase = true)) continue
+        if (brand != null && !entryBrand.equals(brand, ignoreCase = true)) continue
+        if (query.isBlank()) {
+            for (model in models.keys) {
+                results.add(FlipperSearchResult(entryCategory, entryBrand, model, 0))
+            }
             continue
         }
+        val base = normalizeSearch(query)
+        val tokensRaw = base.split(" ").filter { it.isNotBlank() }.toMutableSet()
+        val translitEn = normalizeSearch(translitRuToEn(base))
+        val translitRu = normalizeSearch(translitEnToRu(base))
+        tokensRaw.addAll(translitEn.split(" ").filter { it.isNotBlank() })
+        tokensRaw.addAll(translitRu.split(" ").filter { it.isNotBlank() })
+        if (tokensRaw.isEmpty()) continue
+        val tokens = expandQueryAliases(tokensRaw)
+        val brandScoreBase = scoreMatch(tokens, entryCategory, entryBrand, entryBrand)
+        if (brandScoreBase <= 0 && tokens.any { it.length >= 4 }) {
+            // The brand did not match: skip this brand only if no model name
+            // in it contains a query token either. Without this second check
+            // a model-only query (e.g. a model number) would find nothing.
+            val anyModelMatches = models.keys.any { model ->
+                val modelN = normalizeSearch(model)
+                tokens.any { modelN.contains(it) }
+            }
+            if (!anyModelMatches) continue
+        }
         for (model in models.keys) {
-            val score = scoreMatch(tokens, category, brand, model)
+            val score = scoreMatch(tokens, entryCategory, entryBrand, model)
             if (score > 0) {
-                results.add(FlipperSearchResult(category, brand, model, score))
+                results.add(FlipperSearchResult(entryCategory, entryBrand, model, score))
             }
         }
     }
     return results
         .sortedWith(compareByDescending<FlipperSearchResult> { it.score }.thenBy { it.model })
         .take(limit)
+}
+
+private fun findFlipperRemotes(
+    context: Context,
+    query: String,
+    limit: Int,
+    category: String? = null,
+    brand: String? = null
+): List<FlipperSearchResult> {
+    return searchFlipperIndex(IrRepository.getFlipperIndex(context), query, limit, category, brand)
 }
 
 private fun matchesTvBrandQuery(brand: String, query: String): Boolean {
@@ -2551,6 +2852,7 @@ fun TVBrandScreen(navController: NavController, brandEnc: String) {
     val brand = Uri.decode(brandEnc)
     val context = LocalContext.current
     var models by remember { mutableStateOf<List<String>?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(brand) {
         withContext(Dispatchers.IO) {
@@ -2568,13 +2870,32 @@ fun TVBrandScreen(navController: NavController, brandEnc: String) {
         SimpleMessageScreen(stringResource(R.string.ir_remotes_for_brand_not_found, brand))
         return
     }
+    val filteredModels = remember(models, searchQuery) {
+        if (searchQuery.isBlank()) models.orEmpty()
+        else models.orEmpty().filter { matchesTvBrandQuery(it, searchQuery) }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
     ) {
         SectionTopBar(title = brand, onBack = { navController.popBackStack() }, transparent = true)
-        SimpleListScreen(items = models!!) { model ->
-                        navController.navigate("other/tv_remote/${Uri.encode(brand)}/${Uri.encode(model)}")
+        IrSearchField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = stringResource(R.string.ir_search_model),
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        if (filteredModels.isEmpty()) {
+            Text(
+                text = stringResource(R.string.ir_not_found),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(16.dp)
+            )
+        } else {
+            SimpleListScreen(items = filteredModels) { model ->
+                navController.navigate("other/tv_remote/${Uri.encode(brand)}/${Uri.encode(model)}")
+            }
         }
     }
 }
@@ -2588,6 +2909,19 @@ fun TVRemoteScreen(navController: NavController, brandEnc: String, remoteEnc: St
     val tvIndex = remember { IrRepository.getTvIndex(context) }
     val assetPath = remember(brand, model) { tvIndex[brand]?.get(model) }
     var buttons by remember { mutableStateOf<List<IrButton>?>(null) }
+
+    // Opening a remote counts as using it: it joins the recent list on the
+    // Flipper home screen.
+    LaunchedEffect(brand, model) {
+        IrRecentStore.record(
+            context,
+            IrRecentRemote(
+                title = displayName,
+                subtitle = brand,
+                route = "other/tv_remote/${Uri.encode(brand)}/${Uri.encode(model)}"
+            )
+        )
+    }
 
     LaunchedEffect(assetPath) {
         buttons = if (assetPath == null) {
@@ -2663,6 +2997,7 @@ fun FlipperCategoryScreen(navController: NavController, catEnc: String) {
     val context = LocalContext.current
     val res = context.resources
     var brands by remember { mutableStateOf<List<String>?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(cat) {
         withContext(Dispatchers.IO) {
@@ -2684,13 +3019,32 @@ fun FlipperCategoryScreen(navController: NavController, catEnc: String) {
         SimpleMessageScreen(stringResource(R.string.ir_brands_not_found_category, localizeFlipperCategory(res, cat)))
         return
     }
+    val filteredBrands = remember(brands, searchQuery) {
+        if (searchQuery.isBlank()) brands.orEmpty()
+        else brands.orEmpty().filter { matchesTvBrandQuery(it, searchQuery) }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
     ) {
         SectionTopBar(title = localizeFlipperCategory(res, cat), onBack = { navController.popBackStack() }, transparent = true)
-        SimpleListScreen(items = brands!!) { brand ->
-                        navController.navigate("other/flipper_brand/${Uri.encode(cat)}/${Uri.encode(brand)}")
+        IrSearchField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = stringResource(R.string.ir_search_brand),
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        if (filteredBrands.isEmpty()) {
+            Text(
+                text = stringResource(R.string.ir_not_found),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(16.dp)
+            )
+        } else {
+            SimpleListScreen(items = filteredBrands) { brand ->
+                navController.navigate("other/flipper_brand/${Uri.encode(cat)}/${Uri.encode(brand)}")
+            }
         }
     }
 }
@@ -2701,6 +3055,7 @@ fun FlipperBrandScreen(navController: NavController, catEnc: String, brandEnc: S
     val brand = Uri.decode(brandEnc)
     val context = LocalContext.current
     var remotes by remember { mutableStateOf<List<String>?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(cat, brand) {
         withContext(Dispatchers.IO) {
@@ -2719,13 +3074,32 @@ fun FlipperBrandScreen(navController: NavController, catEnc: String, brandEnc: S
         SimpleMessageScreen(stringResource(R.string.ir_remotes_for_brand_not_found, brand))
         return
     }
+    val filteredRemotes = remember(remotes, searchQuery) {
+        if (searchQuery.isBlank()) remotes.orEmpty()
+        else remotes.orEmpty().filter { matchesTvBrandQuery(it, searchQuery) }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
     ) {
         SectionTopBar(title = brand, onBack = { navController.popBackStack() }, transparent = true)
-        SimpleListScreen(items = remotes!!) { model ->
-                        navController.navigate("other/flipper_remote/${Uri.encode(cat)}/${Uri.encode(brand)}/${Uri.encode(model)}")
+        IrSearchField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = stringResource(R.string.ir_search_model),
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        if (filteredRemotes.isEmpty()) {
+            Text(
+                text = stringResource(R.string.ir_not_found),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(16.dp)
+            )
+        } else {
+            SimpleListScreen(items = filteredRemotes) { model ->
+                navController.navigate("other/flipper_remote/${Uri.encode(cat)}/${Uri.encode(brand)}/${Uri.encode(model)}")
+            }
         }
     }
 }
@@ -2740,6 +3114,19 @@ fun FlipperRemoteScreen(navController: NavController, catEnc: String, brandEnc: 
     val flIndex = remember { IrRepository.getFlipperIndex(context) }
     val assetPath = remember(cat, brand, model) { flIndex["$cat/$brand"]?.get(model) }
     var buttons by remember { mutableStateOf<List<IrButton>?>(null) }
+
+    // Opening a remote counts as using it: it joins the recent list on the
+    // Flipper home screen.
+    LaunchedEffect(cat, brand, model) {
+        IrRecentStore.record(
+            context,
+            IrRecentRemote(
+                title = displayName,
+                subtitle = "$brand · ${localizeFlipperCategory(context.resources, cat)}",
+                route = "other/flipper_remote/${Uri.encode(cat)}/${Uri.encode(brand)}/${Uri.encode(model)}"
+            )
+        )
+    }
 
     LaunchedEffect(assetPath) {
         buttons = if (assetPath == null) {

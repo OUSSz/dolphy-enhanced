@@ -147,6 +147,10 @@
     <string name="ir_storm">TV Be Gone</string>
     <string name="ir_jammer">IR Jammer</string>
     <string name="ir_search_brand">Search Brand</string>
+    <string name="ir_search_model">Search model</string>
+    <string name="ir_filter_device_type">Device type</string>
+    <string name="ir_filter_brand">Brand</string>
+    <string name="ir_recently_used">Recently used</string>
     <string name="ir_smart_search">Smart Search</string>
     <string name="ir_search">Search</string>
     <string name="ir_loading">Loading...</string>
