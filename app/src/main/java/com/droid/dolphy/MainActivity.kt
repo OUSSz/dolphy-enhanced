@@ -1328,6 +1328,8 @@ fun MainScaffold(
             composable("other/qr_tools") { QrToolsScreen(screenNavController) }
             composable("qr_generator_main") { QrGeneratorMainScreen(screenNavController) }
             composable("other/qr_generator_main") { QrGeneratorMainScreen(screenNavController) }
+            composable("qr_batch") { QrBatchScreen(screenNavController) }
+            composable("other/qr_batch") { QrBatchScreen(screenNavController) }
             composable("qr_audio_spoofer") { QrAudioSpooferScreen(screenNavController) }
             composable("other/qr_audio_spoofer") { QrAudioSpooferScreen(screenNavController) }
             composable("qr_detail/{qrId}") { backStackEntry ->

@@ -991,6 +991,16 @@
     <string name="qr_new_qr">Новый QR код</string>
     <string name="qr_name_label">Название</string>
     <string name="qr_link_or_text">Ссылка или текст</string>
+    <string name="qr_batch_title">Пакетная генерация QR</string>
+    <string name="qr_batch_input_label">Тексты или ссылки</string>
+    <string name="qr_batch_hint">Один QR-код на строку</string>
+    <string name="qr_batch_generate">Создать QR-коды</string>
+    <string name="qr_batch_generated">Создано QR-кодов: %1$d</string>
+    <string name="qr_batch_empty">Введите хотя бы одну строку</string>
+    <string name="qr_batch_limited">Использованы только первые %1$d записей</string>
+    <string name="qr_history">История</string>
+    <string name="qr_copy_content">Скопировать содержимое</string>
+    <string name="qr_copied">Скопировано в буфер обмена</string>
     <string name="other_dolphy_chat_desc">Чат по BLE с другими пользователями Dolphy</string>
     <string name="wifi_brute_force_passwords">Пароли для Brute-Force</string>
     <string name="wifi_brute_force_desc">Включите группы паролей для подбора. Порядок групп = порядок перебора.</string>
