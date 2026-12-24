@@ -202,7 +202,9 @@ object PluginManager {
                     sizeBytes = bytes.size.toLong(),
                     runtime = "python",
                     installed = loaded.containsKey(manifest.id),
-                    capabilities = inferCapabilities(raw),
+                    capabilities = PluginFileSecurity.inferCapabilities(raw),
+                    declaredCapabilities = PluginFileSecurity.declaredCapabilities(raw),
+                    sha256 = PluginFileSecurity.sha256Hex(bytes),
                 ),
             )
         } catch (t: Throwable) {
@@ -210,36 +212,8 @@ object PluginManager {
         }
     }
 
-    private fun inferCapabilities(source: String): List<String> {
-        val supported = setOf(
-            "dex", "download", "network", "files", "ble_spam", "bluetooth", "wifi",
-            "infrared", "usb", "root", "shizuku", "shell", "hooks",
-        )
-        val declaredBody = Regex("(?ms)^\\s*__permissions__\\s*=\\s*\\[(.*?)]\\s*$")
-            .find(source)?.groupValues?.getOrNull(1).orEmpty()
-        val declared = Regex("[\"']([^\"']+)[\"']")
-            .findAll(declaredBody)
-            .map { it.groupValues[1].trim().lowercase().replace('-', '_') }
-            .filter { it in supported }
-            .toList()
-        val checks = linkedMapOf(
-            "dex" to listOf("load_dex_", "loadDex", "export_app_class", "find_java_class"),
-            "download" to listOf("download_assets", "httpDownload", "http_download"),
-            "network" to listOf("httpRequest", "http_request", "tcpReachable", "portScan", "pingHost"),
-            "files" to listOf("filesWrite", "filesRead", "asset_path", "apply_asset"),
-            "ble_spam" to listOf("register_ble_mode", "registerBleMode", "bleAdvertise", "advertis"),
-            "bluetooth" to listOf("bleStartScan", "bleConnect", "bluetooth", "gatt"),
-            "wifi" to listOf("wifi", "WifiManager", "networkSuggest"),
-            "infrared" to listOf("infrared", "irTransmit", "ir_remote"),
-            "usb" to listOf("UsbManager", "usb", "bad_hid", "bad_usb"),
-            "root" to listOf("rootExec", "root_exec"),
-            "shizuku" to listOf("shizukuExec", "shizuku_exec"),
-            "shell" to listOf("shellExec", "shell_exec", "smartExec"),
-            "hooks" to listOf("hook_screen", "hook_action", "hook_surface", "registerScreenHook"),
-        )
-        return (declared + checks.filterValues { tokens -> tokens.any { source.contains(it, ignoreCase = true) } }.keys)
-            .distinct()
-    }
+    private fun inferCapabilities(source: String): List<String> =
+        PluginFileSecurity.inferCapabilities(source)
 
     
     fun dispatchNfcTag(tag: android.nfc.Tag) {
@@ -332,15 +306,16 @@ object PluginManager {
         val extension = if (runtime == "python") "dolphyplugin" else "js"
         val saved = File(sourcesDir, "${manifest.id}.$extension")
         saved.writeText(raw, Charsets.UTF_8)
+        val sha256 = PluginFileSecurity.sha256Hex(raw)
         val shouldEnable = !_safeMode.value
-        saveMeta(manifest, enabled = shouldEnable, runtime = runtime, pinned = wasPinned)
+        saveMeta(manifest, enabled = shouldEnable, runtime = runtime, pinned = wasPinned, sha256 = sha256)
 
         if (!saved.exists() || saved.length() == 0L) {
             return Result.failure(IllegalStateException(appContext.getString(R.string.plugin_save_failed)))
         }
 
         if (!shouldEnable) {
-            loaded[manifest.id] = LoadedPlugin(manifest, saved, raw, false, runtime, wasPinned)
+            loaded[manifest.id] = LoadedPlugin(manifest, saved, raw, false, runtime, wasPinned, sha256 = sha256)
             publish()
             return Result.success(manifest)
         }
@@ -348,7 +323,7 @@ object PluginManager {
         val missingDependencies = manifest.dependencies.filterNot { sessions.containsKey(it) }
         if (missingDependencies.isNotEmpty()) {
             updateMetaEnabled(manifest.id, false)
-            loaded[manifest.id] = LoadedPlugin(manifest, saved, raw, enabled = false, runtime = runtime, pinned = wasPinned)
+            loaded[manifest.id] = LoadedPlugin(manifest, saved, raw, enabled = false, runtime = runtime, pinned = wasPinned, sha256 = sha256)
             publish()
             return Result.failure(IllegalStateException(appContext.getString(R.string.plugin_missing_deps, missingDependencies.joinToString())))
         }
@@ -362,7 +337,7 @@ object PluginManager {
                 updateMetaEnabled(manifest.id, false)
             } catch (_: Throwable) {
             }
-            loaded[manifest.id] = LoadedPlugin(manifest, saved, raw, enabled = false, runtime = runtime, pinned = wasPinned)
+            loaded[manifest.id] = LoadedPlugin(manifest, saved, raw, enabled = false, runtime = runtime, pinned = wasPinned, sha256 = sha256)
             publish()
             return Result.failure(
                 IllegalStateException(
@@ -375,7 +350,7 @@ object PluginManager {
             Log.w(TAG, "Plugin started with error: ${session.lastError}")
         }
         sessions[manifest.id] = session
-        loaded[manifest.id] = LoadedPlugin(manifest, saved, raw, true, runtime, wasPinned)
+        loaded[manifest.id] = LoadedPlugin(manifest, saved, raw, true, runtime, wasPinned, sha256 = sha256)
         publish()
         Log.i(
             TAG,
@@ -399,16 +374,25 @@ object PluginManager {
         }
     }
 
-    fun deletePlugin(pluginId: String) {
+    /**
+     * Uninstalls a plugin and removes everything it left on disk: the source
+     * copy, metadata, its own files/assets/downloads, camera captures, loaded
+     * DEX files and the staged share copy — plus its saved preferences.
+     * Returns what was removed and any locations that could not be deleted,
+     * so the UI can say whether the uninstall was fully clean.
+     */
+    fun deletePlugin(pluginId: String): PluginFileSecurity.CleanupResult {
         disableDependents(pluginId)
         sessions.remove(pluginId)?.stop()
         loaded.remove(pluginId)
 
-
-        File(sourcesDir, "$pluginId.js").delete()
-        File(sourcesDir, "$pluginId.dolphyplugin").delete()
-        File(sourcesDir, "$pluginId.plugin").delete()
-        File(metaDir, "$pluginId.json").delete()
+        val cleanup = PluginFileSecurity.deletePluginFiles(
+            pluginId,
+            pluginsDir = pluginsDir,
+            filesDir = appContext.filesDir,
+            cacheDir = appContext.cacheDir,
+            codeCacheDir = appContext.codeCacheDir,
+        )
 
         try {
             appContext.deleteSharedPreferences("plugin_prefs_$pluginId")
@@ -422,7 +406,8 @@ object PluginManager {
         PluginLibraryRegistry.clearPlugin(pluginId)
         PluginDexRegistry.clearPlugin(pluginId)
         publish()
-        Log.i(TAG, "Permanently deleted plugin $pluginId")
+        Log.i(TAG, "Permanently deleted plugin $pluginId (removed ${cleanup.removedFiles} file(s), leftovers=${cleanup.leftovers})")
+        return cleanup
     }
 
     fun setEnabled(pluginId: String, enabled: Boolean) {
@@ -487,6 +472,8 @@ object PluginManager {
         val enabled: Boolean,
         val runtime: String,
         val pinned: Boolean,
+        val sha256: String = "",
+        val hashChanged: Boolean = false,
     )
 
     private fun loadAllFromDisk() {
@@ -517,14 +504,23 @@ object PluginManager {
                 val fallbackId = src.nameWithoutExtension
                 val detectedRuntime = if (src.extension.equals("dolphyplugin", true) || looksLikePython(raw)) "python" else "javascript"
                 val fromSource = parseManifest(detectedRuntime, raw, fallbackId, fallbackId)
+                val currentSha256 = PluginFileSecurity.sha256Hex(raw)
                 val metaFile = File(metaDir, "${fromSource.id}.json")
                 var enabled = true
                 var pinned = false
+                var storedSha256 = currentSha256
                 val manifest = if (metaFile.exists()) {
                     try {
                         val serial = json.decodeFromString(SerializableManifest.serializer(), metaFile.readText())
                         enabled = serial.enabled
                         pinned = serial.pinned
+                        storedSha256 = if (serial.sha256.isBlank()) {
+                            // Installed before hashes were recorded: adopt the current hash.
+                            updateMetaSha256(fromSource.id, currentSha256)
+                            currentSha256
+                        } else {
+                            serial.sha256
+                        }
                         serial.toManifest().copy(
                             isLibrary = fromSource.isLibrary || serial.isLibrary || fromSource.isDesignLibrary,
                             isDesignLibrary = fromSource.isDesignLibrary || serial.isDesignLibrary,
@@ -535,9 +531,13 @@ object PluginManager {
                         fromSource
                     }
                 } else {
-                    saveMeta(fromSource, enabled = !_safeMode.value, runtime = detectedRuntime)
+                    saveMeta(fromSource, enabled = !_safeMode.value, runtime = detectedRuntime, sha256 = currentSha256)
                     enabled = !_safeMode.value
                     fromSource
+                }
+                val hashChanged = storedSha256.isNotBlank() && storedSha256 != currentSha256
+                if (hashChanged) {
+                    Log.w(TAG, "Plugin ${fromSource.id} source changed since install (hash mismatch)")
                 }
 
                 if (_safeMode.value && enabled) {
@@ -551,7 +551,7 @@ object PluginManager {
                     continue
                 }
 
-                pending += PendingPlugin(src, raw, manifest, enabled, detectedRuntime, pinned)
+                pending += PendingPlugin(src, raw, manifest, enabled, detectedRuntime, pinned, storedSha256, hashChanged)
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to parse ${src.name}", t)
                 quarantineBroken(src, t)
@@ -562,12 +562,12 @@ object PluginManager {
 
         for (item in ordered) {
             try {
-                val (src, raw, manifest, enabled, runtime, pinned) = item
+                val (src, raw, manifest, enabled, runtime, pinned, sha256, hashChanged) = item
                 if (enabled) {
                     val missingDependencies = manifest.dependencies.filterNot { sessions.containsKey(it) }
                     if (missingDependencies.isNotEmpty()) {
                         Log.w(TAG, "Plugin ${manifest.id} disabled, missing dependencies: ${missingDependencies.joinToString()}")
-                        loaded[manifest.id] = LoadedPlugin(manifest, src, raw, false, runtime, pinned)
+                        loaded[manifest.id] = LoadedPlugin(manifest, src, raw, false, runtime, pinned, sha256 = sha256, hashChanged = hashChanged)
                         updateMetaEnabled(manifest.id, false)
                         continue
                     }
@@ -583,7 +583,7 @@ object PluginManager {
                     }
                     sessions[manifest.id] = session
                 }
-                loaded[manifest.id] = LoadedPlugin(manifest, src, raw, enabled, runtime, pinned)
+                loaded[manifest.id] = LoadedPlugin(manifest, src, raw, enabled, runtime, pinned, sha256 = sha256, hashChanged = hashChanged)
                 Log.i(
                     TAG,
                     "Restored plugin ${manifest.id} enabled=$enabled library=${manifest.isLibrary}",
@@ -621,7 +621,7 @@ object PluginManager {
 
     }
 
-    private fun saveMeta(manifest: PluginManifest, enabled: Boolean = true, runtime: String = "python", pinned: Boolean = false) {
+    private fun saveMeta(manifest: PluginManifest, enabled: Boolean = true, runtime: String = "python", pinned: Boolean = false, sha256: String = "") {
         val serial = SerializableManifest(
             id = manifest.id,
             name = manifest.name,
@@ -635,6 +635,7 @@ object PluginManager {
             runtime = runtime,
             pinned = pinned,
             dependencies = manifest.dependencies,
+            sha256 = sha256,
         )
         metaDir.mkdirs()
         File(metaDir, "${manifest.id}.json").writeText(
@@ -643,20 +644,25 @@ object PluginManager {
         )
     }
 
-    private fun updateMetaEnabled(pluginId: String, enabled: Boolean) {
+    private fun updateMeta(pluginId: String, transform: (SerializableManifest) -> SerializableManifest) {
         val f = File(metaDir, "$pluginId.json")
         if (!f.exists()) return
         try {
             val m = json.decodeFromString(SerializableManifest.serializer(), f.readText())
             f.writeText(
-                json.encodeToString(
-                    SerializableManifest.serializer(),
-                    m.copy(enabled = enabled),
-                ),
+                json.encodeToString(SerializableManifest.serializer(), transform(m)),
                 Charsets.UTF_8,
             )
         } catch (_: Exception) {
         }
+    }
+
+    private fun updateMetaEnabled(pluginId: String, enabled: Boolean) {
+        updateMeta(pluginId) { it.copy(enabled = enabled) }
+    }
+
+    private fun updateMetaSha256(pluginId: String, sha256: String) {
+        updateMeta(pluginId) { it.copy(sha256 = sha256) }
     }
 
     private fun loadDeletedIds() {
@@ -826,6 +832,7 @@ object PluginManager {
         val icon: String = "extension",
         val pinned: Boolean = false,
         val dependencies: List<String> = emptyList(),
+        val sha256: String = "",
     ) {
         fun toManifest() = PluginManifest(
             id, name, version, description, author,

@@ -52,6 +52,7 @@ import com.droid.dolphy.MaterialBackground
 import com.droid.dolphy.MaterialCard
 import com.droid.dolphy.R
 import com.droid.dolphy.SectionTopBar
+import com.droid.dolphy.plugin.PluginFileSecurity
 import com.droid.dolphy.plugin.PluginIcons
 import com.droid.dolphy.plugin.PluginManager
 import com.droid.dolphy.plugin.model.LoadedPlugin
@@ -162,6 +163,8 @@ private fun PluginCard(plugin: LoadedPlugin, safeMode: Boolean) {
     val context = LocalContext.current
     var menuExpanded by remember(plugin.manifest.id) { mutableStateOf(false) }
     val shareError = stringResource(R.string.plugin_manager_error)
+    val uninstallDone = stringResource(R.string.plugin_uninstall_done)
+    val uninstallLeftovers = stringResource(R.string.plugin_uninstall_leftovers)
     MaterialCard(
         modifier = Modifier.fillMaxWidth(),
         accentColor = MaterialTheme.colorScheme.primary,
@@ -196,6 +199,20 @@ private fun PluginCard(plugin: LoadedPlugin, safeMode: Boolean) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (plugin.sha256.isNotBlank()) {
+                    Text(
+                        stringResource(R.string.plugin_manager_hash, PluginFileSecurity.shortHash(plugin.sha256)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (plugin.hashChanged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (plugin.hashChanged) {
+                    Text(
+                        stringResource(R.string.plugin_manager_hash_changed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
             DolphySwitch(
                 checked = plugin.enabled,
@@ -230,7 +247,13 @@ private fun PluginCard(plugin: LoadedPlugin, safeMode: Boolean) {
                         leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
                         onClick = {
                             menuExpanded = false
-                            PluginManager.deletePlugin(plugin.manifest.id)
+                            val cleanup = PluginManager.deletePlugin(plugin.manifest.id)
+                            val message = if (cleanup.leftovers.isEmpty()) {
+                                uninstallDone.format(cleanup.removedFiles)
+                            } else {
+                                uninstallLeftovers.format(cleanup.leftovers.size)
+                            }
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                         },
                     )
                 }

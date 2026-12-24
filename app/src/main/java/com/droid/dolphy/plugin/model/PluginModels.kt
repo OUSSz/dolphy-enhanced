@@ -23,6 +23,10 @@ data class PluginPreview(
     val runtime: String,
     val installed: Boolean,
     val capabilities: List<String> = emptyList(),
+    /** Capabilities the author declared in `__permissions__` (subset of [capabilities]). */
+    val declaredCapabilities: List<String> = emptyList(),
+    /** SHA-256 hex digest of the plugin file, so the user can verify the exact file. */
+    val sha256: String = "",
 )
 
 
@@ -125,6 +129,10 @@ data class LoadedPlugin(
     val enabled: Boolean = true,
     val runtime: String = "python",
     val pinned: Boolean = false,
+    /** SHA-256 hex digest recorded when the plugin was installed. */
+    val sha256: String = "",
+    /** True when the source on disk no longer matches the recorded hash. */
+    val hashChanged: Boolean = false,
 )
 
 data class PluginScreenContribution(

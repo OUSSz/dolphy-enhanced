@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -43,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,6 +52,7 @@ import com.droid.dolphy.AccentButton
 import com.droid.dolphy.DolphyToast
 import com.droid.dolphy.MaterialCard
 import com.droid.dolphy.R
+import com.droid.dolphy.plugin.PluginFileSecurity
 import com.droid.dolphy.plugin.PluginIcons
 import com.droid.dolphy.plugin.PluginManager
 import com.droid.dolphy.plugin.model.PluginPreview
@@ -72,6 +75,9 @@ fun PluginPreviewScreen(uriString: String?, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var installing by remember(uriString) { mutableStateOf(false) }
     var installed by remember(uriString) { mutableStateOf(false) }
+    // Explicit permission review: the install button stays disabled until the
+    // user confirms they reviewed what the plugin can do.
+    var accepted by remember(uriString) { mutableStateOf(false) }
     var installFailure by remember(uriString) { mutableStateOf<String?>(null) }
     val installSuccess = stringResource(R.string.plugin_preview_install_success)
     val installError = stringResource(R.string.plugin_preview_install_error)
@@ -116,7 +122,7 @@ fun PluginPreviewScreen(uriString: String?, onBack: () -> Unit) {
                     contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
                 ) {
                     item { PluginHero(preview, installed) }
-                    item { PluginCapabilitySummary(preview.capabilities) }
+                    item { PluginCapabilitySummary(preview) }
                     installFailure?.let { failure ->
                         item {
                             Surface(
@@ -130,9 +136,23 @@ fun PluginPreviewScreen(uriString: String?, onBack: () -> Unit) {
                         }
                     }
                     item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Checkbox(checked = accepted, onCheckedChange = { accepted = it })
+                            Text(
+                                stringResource(R.string.plugin_preview_accept_label),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    item {
                         AccentButton(
                             onClick = {
-                                if (uri == null || installing) return@AccentButton
+                                if (uri == null || installing || !accepted) return@AccentButton
                                 installing = true
                                 installFailure = null
                                 scope.launch {
@@ -147,7 +167,7 @@ fun PluginPreviewScreen(uriString: String?, onBack: () -> Unit) {
                                     }
                                 }
                             },
-                            enabled = !installing,
+                            enabled = !installing && accepted,
                             modifier = Modifier.fillMaxWidth().height(56.dp),
                         ) {
                             if (installing) {
@@ -194,6 +214,18 @@ fun PluginPreviewScreen(uriString: String?, onBack: () -> Unit) {
                             PreviewDetail(stringResource(R.string.plugin_preview_identifier), preview.manifest.id)
                             PreviewDetail(stringResource(R.string.plugin_preview_file), preview.fileName)
                             PreviewDetail(stringResource(R.string.plugin_preview_size), formatFileSize(preview.sizeBytes))
+                            if (preview.sha256.isNotBlank()) {
+                                Text(
+                                    stringResource(R.string.plugin_preview_sha256),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    preview.sha256,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                     item {
@@ -259,8 +291,12 @@ private fun PluginHero(preview: PluginPreview, installed: Boolean) {
 }
 
 @Composable
-private fun PluginCapabilitySummary(capabilities: List<String>) {
-    val labels = capabilities.map { capabilityLabel(it) }
+private fun PluginCapabilitySummary(preview: PluginPreview) {
+    val labels = preview.capabilities.map { capabilityLabel(it) }
+    val risky = preview.capabilities.filter { it in PluginFileSecurity.riskyCapabilities }
+    // Hoisted out of the joinToString call below: a @Composable function may
+    // not be called from inside a non-composable lambda argument.
+    val riskyLabels = risky.map { capabilityLabel(it) }
     PluginPreviewSection(
         title = stringResource(R.string.plugin_preview_permissions),
         icon = Icons.Default.Security,
@@ -271,6 +307,24 @@ private fun PluginCapabilitySummary(capabilities: List<String>) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (preview.declaredCapabilities.isEmpty() && preview.capabilities.isNotEmpty()) {
+            Text(
+                stringResource(R.string.plugin_preview_permissions_undeclared),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (risky.isNotEmpty()) {
+            Text(
+                stringResource(
+                    R.string.plugin_preview_risky_warning,
+                    riskyLabels.joinToString("  •  "),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 
