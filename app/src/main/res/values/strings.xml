@@ -881,6 +881,16 @@
     <string name="qr_new_qr">New QR Code</string>
     <string name="qr_name_label">Name</string>
     <string name="qr_link_or_text">Link or text</string>
+    <string name="qr_batch_title">Batch QR codes</string>
+    <string name="qr_batch_input_label">Texts or links</string>
+    <string name="qr_batch_hint">One QR code per line</string>
+    <string name="qr_batch_generate">Generate QR codes</string>
+    <string name="qr_batch_generated">Generated %1$d QR codes</string>
+    <string name="qr_batch_empty">Enter at least one line of text</string>
+    <string name="qr_batch_limited">Only the first %1$d entries were used</string>
+    <string name="qr_history">History</string>
+    <string name="qr_copy_content">Copy content</string>
+    <string name="qr_copied">Copied to clipboard</string>
     <string name="smarttv_cast_card_description">Stream video to TV via Chromecast, DIAL, DLNA and UPnP</string>
     <string name="other_dolphy_chat_desc">BLE chat with other Dolphy users</string>
     <string name="wifi_brute_force_passwords">Passwords for Brute-Force</string>
