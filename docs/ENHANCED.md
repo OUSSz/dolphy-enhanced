@@ -46,16 +46,18 @@ Also fixed around the adapter:
   `stormJob?.isActive` / `jammerJob?.isActive` before the `launch` assignment had
   run. They now use the coroutine's own `isActive` flag and clear the job only
   when it still matches.
-- **IR pack install is atomic.** It unpacks into `irpack.staging`, rejects an
-  empty archive or a truncated download, deletes the temporary ZIP on every
-  path, and swaps the directory in only on success.
+- **IR pack install is atomic and verified.** It unpacks into `irpack.staging`,
+  rejects an empty archive, a truncated download, or a pack whose SHA-256
+  does not match the manifest (`res/raw/ir_pack_manifest.json`), deletes the
+  temporary ZIP on every path, and swaps the directory in only on success.
 
 ### Tests
 
 `UsbIrCodecsTest` checks the protocol timing table (560 → `23`, 4500 → `99 02`,
 9000 → `B3 04`, 40000 → `C4 13`), dictionary ordering, carrier mangling,
 checksum, endpoint fallback and the full dongle ID list. `IrPackStoreTest`
-covers unzip, zip-slip and empty archives. `SourceEncodingTest` guards UTF-8
+covers unzip, zip-slip, empty archives, manifest parsing and SHA-256
+verification. `SourceEncodingTest` guards UTF-8
 encoding and the IR jammer category literal.
 
 ---
@@ -242,8 +244,10 @@ opened with no signals to send. It is now bundled at `assets/ir_jammer/IRjammer.
 - `IRFlipperHome` shows a download screen when the database is absent: size,
   explanation, progress bar, error message. After install the index caches are
   invalidated and the list reloads without restarting the app.
-- The pack itself is a release asset: `ir-pack-v1` → `ir-pack.zip`, 18 MB,
-  8834 files, extracted with a zip-slip check (entries escaping the target
+- The pack itself is a release asset: `ir-pack-v1` → `ir-pack.zip`, ~19 MB,
+  8834 files, described by the manifest in `res/raw/ir_pack_manifest.json`
+  (URL, version, SHA-256, size) and verified against that manifest before
+  unpacking; extracted with a zip-slip check (entries escaping the target
   directory are skipped).
 - `tv_best_remotes` (1245 TV remotes) stays bundled, so TV control works offline
   out of the box.
@@ -287,12 +291,12 @@ after.
 | Item | Compressed | Verdict |
 |---|---|---|
 | `assets/chaquopy` | 13.4 MB | Python runtime for the plugin system. Removing it kills `.dolphyplugin` support. |
-| `assets/Flipper-IRDB-main` | 12.1 MB | The IR database. Movable to a downloadable pack, but that needs a download + unzip path in the IR loader first. |
+| `assets/Flipper-IRDB-main` | 12.1 MB | The IR database at 3.2 time. Moved to a downloadable pack in 3.3 — see the 3.3 section above. |
 | `classes*.dex` | 12.2 MB | Already R8-shrunk. |
 | native libs | 6.7 MB | ARM only now. |
 
-The IR pack is the next real step: it would take the APK to roughly 39 MB, at the
-cost of an empty IR section until the pack is downloaded.
+Done in 3.3: the IR pack took the APK to 38 MB, at the cost of an empty IR
+section until the pack is downloaded.
 
 ---
 
