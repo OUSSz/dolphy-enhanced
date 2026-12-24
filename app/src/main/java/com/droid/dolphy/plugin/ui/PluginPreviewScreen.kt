@@ -293,6 +293,10 @@ private fun PluginHero(preview: PluginPreview, installed: Boolean) {
 @Composable
 private fun PluginCapabilitySummary(preview: PluginPreview) {
     val labels = preview.capabilities.map { capabilityLabel(it) }
+    val risky = preview.capabilities.filter { it in PluginFileSecurity.riskyCapabilities }
+    // Hoisted out of the joinToString call below: a @Composable function may
+    // not be called from inside a non-composable lambda argument.
+    val riskyLabels = risky.map { capabilityLabel(it) }
     PluginPreviewSection(
         title = stringResource(R.string.plugin_preview_permissions),
         icon = Icons.Default.Security,
@@ -310,12 +314,11 @@ private fun PluginCapabilitySummary(preview: PluginPreview) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val risky = preview.capabilities.filter { it in PluginFileSecurity.riskyCapabilities }
         if (risky.isNotEmpty()) {
             Text(
                 stringResource(
                     R.string.plugin_preview_risky_warning,
-                    risky.joinToString("  •  ") { capabilityLabel(it) },
+                    riskyLabels.joinToString("  •  "),
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
