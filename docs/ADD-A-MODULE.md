@@ -88,7 +88,9 @@ strings. Then:
 
 ## 3. Asset pack (data only)
 
-- IR remotes: `assets/Flipper-IRDB-main/`, `assets/tv_best_remotes/`
+- IR remotes: the downloadable pack (`filesDir/irpack`, via `IrPackStore`;
+  manifest in `res/raw/ir_pack_manifest.json`); `assets/tv_best_remotes/`
+  is the small bundled fallback that ships in the APK
 - BadUSB scripts: `assets/bad_usb_scripts/`
 - Wordlists: `assets/wordlists/` + an entry in `assets/wordlists/manifest.json`
 - Router profiles: `assets/routers/*.json`

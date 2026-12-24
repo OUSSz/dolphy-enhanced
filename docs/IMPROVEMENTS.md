@@ -101,5 +101,6 @@ locales, which is what usually crashes translated Android apps at runtime.
 - Hardcoded Russian in 37 Kotlin files is not migrated yet; those strings need
   to be extracted to resources one screen at a time (`docs/ADD-A-MODULE.md`
   explains the convention).
-- `assets/Flipper-IRDB-main` is 94 MB and dominates the APK size. Moving it to a
-  downloadable pack would cut the download by roughly 90%.
+- `assets/Flipper-IRDB-main` was 94 MB and dominated the APK size. Done in
+  3.3: it is now a downloadable pack (`ir-pack-v1`, manifest + SHA-256
+  verification in `IrPackStore`); the APK went from 63 MB to 38 MB.

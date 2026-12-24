@@ -8,6 +8,17 @@ and the project uses `versionCode = MAJOR * 10 + MINOR` (`3.9` → `39`).
 
 ### Added
 
+- **IR pack manifest + SHA-256 verification (#2).** The downloadable IR
+  pack is now described by a manifest, `app/src/main/res/raw/ir_pack_manifest.json`
+  (pack URL, version `v1`, expected SHA-256, size), which `IrPackStore`
+  consults on every download. After downloading, the pack's SHA-256 is
+  verified against the manifest before it is unpacked; on mismatch the
+  download is rejected with a clear error and never used, and the installed
+  pack's version is recorded in the `.installed` marker. Covered by
+  `IrPackStoreTest` (manifest parsing/validation, known-digest SHA-256,
+  accept/reject verification). Docs that still described the IR database
+  as bundled in the APK are corrected (README, `docs/ADD-A-MODULE.md`,
+  `docs/ENHANCED.md`, `docs/IMPROVEMENTS.md`, `docs/MODULE-ROADMAP.md`).
 - **Baseline profile + R8 rules for startup (#19).** `app/src/main/baseline-prof.txt`
   is a hand-written startup profile covering the launch path only:
   `DolphyApplication.onCreate` (plugin system init, `AppLocale`), `MainActivity`

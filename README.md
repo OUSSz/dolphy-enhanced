@@ -109,7 +109,8 @@ Release builds are signed with the debug key by default — replace
 
 ```
 app/src/main/java/com/droid/dolphy/     Kotlin sources (Compose UI + engines)
-app/src/main/assets/                    IR database, BLE payloads, wordlists, NFC cards
+app/src/main/assets/                    IR pack fallback (tv_best_remotes), BLE payloads, wordlists, NFC cards
+app/src/main/res/raw/ir_pack_manifest.json  IR pack manifest: download URL, version, SHA-256
 app/src/main/res/values/                English strings (default)
 app/src/main/res/values-<lang>/         Translations
 tools/                                  i18n pipeline + module scaffolder

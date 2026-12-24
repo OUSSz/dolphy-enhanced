@@ -2,20 +2,31 @@ package com.droid.dolphy
 
 import android.content.Context
 import android.util.Log
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /**
  * Storage for the IR database.
  *
- * Historically the whole Flipper-IRDB tree lived in `assets/`, which put 12 MB of
- * remote files inside every APK download. It now lives in `filesDir/irpack` and is
- * fetched on demand; the bundled assets remain as a fallback so a device without
- * the pack keeps whatever ships in the APK.
+ * The full Flipper IR database is NOT bundled in the APK: it lives in
+ * `filesDir/irpack` and is fetched on demand. Only the small curated
+ * `assets/tv_best_remotes/` set ships in the APK, as a fallback so TV
+ * control works offline out of the box.
+ *
+ * What is downloaded is described by the manifest in
+ * `res/raw/ir_pack_manifest.json` (pack URL, version, expected SHA-256 and
+ * size). [install] consults that manifest, downloads the pack, verifies its
+ * SHA-256 against the manifest, and only then unpacks it — a corrupt or
+ * tampered download is rejected before anything is used.
  *
  * Every read goes through here, so the rest of the IR code never has to know
  * whether a given remote came from the pack or from the APK.
@@ -26,9 +37,71 @@ object IrPackStore {
     private const val DIR = "irpack"
     private const val MARKER = ".installed"
 
-    /** Release asset holding the zipped database. */
-    const val PACK_URL =
-        "https://github.com/cameleonnbss/dolphy-enhanced/releases/download/ir-pack-v1/ir-pack.zip"
+    /** What a downloadable IR pack is: where it lives, which version, and its checksum. */
+    @Serializable
+    data class IrPackManifest(
+        val version: String,
+        @SerialName("pack_url") val packUrl: String,
+        val sha256: String,
+        @SerialName("size_bytes") val sizeBytes: Long,
+    )
+
+    private val manifestJson = Json { ignoreUnknownKeys = true }
+
+    /**
+     * Parses and validates a manifest document.
+     * Throws [SerializationException] on malformed JSON or a missing field, and
+     * [IllegalArgumentException] on a non-HTTPS URL or a SHA-256 that is not
+     * 64 lowercase hex digits.
+     */
+    internal fun parseManifest(json: String): IrPackManifest {
+        val manifest = manifestJson.decodeFromString<IrPackManifest>(json)
+        val sha256 = manifest.sha256.trim().lowercase()
+        require(manifest.version.isNotBlank()) { "IR pack manifest has no version" }
+        require(manifest.packUrl.startsWith("https://")) {
+            "IR pack manifest pack_url must be HTTPS: ${manifest.packUrl}"
+        }
+        require(sha256.matches(Regex("[0-9a-f]{64}"))) {
+            "IR pack manifest sha256 must be 64 hex digits"
+        }
+        require(manifest.sizeBytes >= 0) { "IR pack manifest has no size_bytes" }
+        return manifest.copy(version = manifest.version.trim(), sha256 = sha256)
+    }
+
+    /** Loads the manifest bundled with the app. */
+    fun loadManifest(context: Context): IrPackManifest {
+        val json = context.resources.openRawResource(R.raw.ir_pack_manifest)
+            .bufferedReader(Charsets.UTF_8).use { it.readText() }
+        return parseManifest(json)
+    }
+
+    /** Lowercase hex SHA-256 of a file's contents. */
+    internal fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Throws [IOException] when [file]'s SHA-256 does not match [expected].
+     * Callers must not use the file after this throws.
+     */
+    internal fun verifySha256(file: File, expected: String) {
+        val actual = sha256(file)
+        if (!actual.equals(expected, ignoreCase = true)) {
+            throw IOException(
+                "IR pack failed its integrity check (SHA-256 mismatch). " +
+                    "The download may be corrupt or tampered with — please try again."
+            )
+        }
+    }
 
     fun root(context: Context): File = File(context.filesDir, DIR)
 
@@ -87,16 +160,29 @@ object IrPackStore {
      * Downloads and unpacks the database. Returns the number of files written.
      * Throws on network or archive errors so the caller can show a message.
      *
+     * The pack is described by the bundled manifest ([loadManifest]): its URL,
+     * version and expected SHA-256. The download is verified against the
+     * manifest before it is unpacked, so a corrupt or tampered pack is
+     * rejected and never used.
+     *
      * The archive is unpacked into a staging directory and swapped in only when
      * it is complete and non-empty, so a failed download cannot leave a broken
      * or half-installed pack behind.
      */
     fun install(context: Context, onProgress: (Int) -> Unit = {}): Int {
+        val manifest = loadManifest(context)
         val tmp = File(context.cacheDir, "ir-pack.zip")
         val staging = File(context.filesDir, "$DIR.staging")
         val backup = File(context.filesDir, "$DIR.old")
         try {
-            download(PACK_URL, tmp, onProgress)
+            download(manifest.packUrl, tmp, onProgress)
+            if (manifest.sizeBytes > 0 && tmp.length() != manifest.sizeBytes) {
+                throw IOException(
+                    "IR pack size mismatch: got ${tmp.length()} bytes, " +
+                        "manifest expects ${manifest.sizeBytes}"
+                )
+            }
+            verifySha256(tmp, manifest.sha256)
             if (staging.exists()) staging.deleteRecursively()
             val written = unzip(tmp, staging)
             if (written <= 0) {
@@ -115,8 +201,8 @@ object IrPackStore {
                 throw IOException("Could not install the IR pack")
             }
             backup.deleteRecursively()
-            File(target, MARKER).writeText(PACK_URL)
-            Log.i(TAG, "IR pack installed: $written files")
+            File(target, MARKER).writeText(manifest.version)
+            Log.i(TAG, "IR pack installed: $written files (pack ${manifest.version})")
             return written
         } catch (e: Exception) {
             staging.deleteRecursively()
