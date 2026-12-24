@@ -301,6 +301,17 @@
     <string name="nfc_section_analysis">Tag Analysis</string>
     <string name="nfc_section_emv">Bank Card</string>
     <string name="nfc_section_link">Link in Tag</string>
+    <string name="nfc_section_card_identity">Card Identity</string>
+    <string name="nfc_card_candidates_hint">Several cards share these identifiers — compare the details with the card database.</string>
+    <string name="nfc_card_unknown">Unknown card</string>
+    <string name="nfc_card_detected">Detected</string>
+    <string name="nfc_card_unknown_hint">No card in the database matches this tag. Browse the card database to compare all known families.</string>
+    <string name="nfc_card_match_aid">Matched by AID</string>
+    <string name="nfc_card_match_ntag">Matched by chip type</string>
+    <string name="nfc_card_match_atqa_sak">Matched by ATQA + SAK</string>
+    <string name="nfc_card_match_atqa">Same ATQA</string>
+    <string name="nfc_card_match_sak">Same SAK</string>
+    <string name="nfc_card_open_database">Open card database</string>
     <string name="nfc_uid">UID (hex)</string>
     <string name="nfc_technologies">Technologies</string>
     <string name="nfc_writable">Writable</string>

@@ -442,6 +442,17 @@
     <string name="nfc_section_analysis">Анализ метки</string>
     <string name="nfc_section_emv">Банковская карта</string>
     <string name="nfc_section_link">Ссылка в метке</string>
+    <string name="nfc_section_card_identity">Что это за карта</string>
+    <string name="nfc_card_candidates_hint">Несколько карт имеют такие же идентификаторы — сверьте детали с базой карт.</string>
+    <string name="nfc_card_unknown">Неизвестная карта</string>
+    <string name="nfc_card_detected">Обнаружено</string>
+    <string name="nfc_card_unknown_hint">В базе нет карты, совпадающей с этой меткой. Откройте базу карт, чтобы сравнить все известные семейства.</string>
+    <string name="nfc_card_match_aid">Совпадение по AID</string>
+    <string name="nfc_card_match_ntag">Совпадение по типу чипа</string>
+    <string name="nfc_card_match_atqa_sak">Совпадение по ATQA + SAK</string>
+    <string name="nfc_card_match_atqa">Тот же ATQA</string>
+    <string name="nfc_card_match_sak">Тот же SAK</string>
+    <string name="nfc_card_open_database">Открыть базу карт</string>
     <string name="nfc_section_main">Основная информация</string>
     <string name="nfc_section_ndef">NDEF</string>
     <string name="nfc_set_default_payment">Выберите Dolphy приложением оплаты по умолчанию.</string>
