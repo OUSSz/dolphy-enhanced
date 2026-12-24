@@ -98,6 +98,7 @@ import com.droid.dolphy.network.LanScannerScreen
 import com.droid.dolphy.network.LanToolsScreen
 import com.droid.dolphy.network.MyCamScreen
 import com.droid.dolphy.network.NetworkDiagnosticHubScreen
+import com.droid.dolphy.network.WifiScannerScreen
 import com.droid.dolphy.plugin.ai.AiModuleScreen
 import com.droid.dolphy.nfc.NfcViewModel
 import com.droid.dolphy.nfc.NfcViewModelFactory
@@ -1131,6 +1132,8 @@ fun MainScaffold(
 
             composable("network_diagnostic_hub") { NetworkDiagnosticHubScreen(screenNavController) }
             composable("other/network_diagnostic_hub") { NetworkDiagnosticHubScreen(screenNavController) }
+            composable("wifi_scanner") { WifiScannerScreen(screenNavController) }
+            composable("other/wifi_scanner") { WifiScannerScreen(screenNavController) }
             composable("lan_scanner") { LanToolsScreen(screenNavController) }
             composable("other/lan_scanner") { LanToolsScreen(screenNavController) }
             composable("lan_scanner_run") { LanScannerScreen(screenNavController) }
@@ -1774,6 +1777,7 @@ private val OTHER_ROUTE_PREFIXES = setOf(
     "bt_audio_stress_scan",
     "bt_audio_stress_run",
     "network_diagnostic_hub",
+    "wifi_scanner",
     "bluetooth_whisperpair",
     "qr_tools",
     "qr_audio_spoofer",
