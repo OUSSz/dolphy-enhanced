@@ -24,10 +24,18 @@ import java.net.URL
  * speaks `POST {baseUrl}/chat/completions`. Nothing is hardcoded and no request
  * is made until the user presses Generate — the app itself never phones home.
  *
- * Generated code is *shown before it can be installed*. That review step is not
- * decoration: plugins run arbitrary Python with the permissions they declare.
+ * The API key is kept in [AiKeyStore] (encrypted on device when the Keystore
+ * is available); base URL and model are plain preferences, they are not
+ * secrets.
+ *
+ * Generated code is *shown before it can be installed* and validated by
+ * [PluginValidator]. That review step is not decoration: plugins run
+ * arbitrary Python with the permissions they declare.
  */
-class AiModuleProvider(private val context: Context) {
+class AiModuleProvider(
+    private val context: Context,
+    private val keyStore: AiKeyStore = AiKeyStore(context),
+) {
 
     private val prefs = context.getSharedPreferences("DolphyPrefs", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
@@ -43,16 +51,16 @@ class AiModuleProvider(private val context: Context) {
 
     fun load(): Config = Config(
         baseUrl = prefs.getString(KEY_BASE_URL, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL,
-        apiKey = prefs.getString(KEY_API_KEY, "") ?: "",
+        apiKey = keyStore.loadKey(),
         model = prefs.getString(KEY_MODEL, DEFAULT_MODEL) ?: DEFAULT_MODEL,
     )
 
     fun save(config: Config) {
         prefs.edit()
             .putString(KEY_BASE_URL, config.baseUrl.trim().trimEnd('/'))
-            .putString(KEY_API_KEY, config.apiKey.trim())
             .putString(KEY_MODEL, config.model.trim())
             .apply()
+        keyStore.saveKey(config.apiKey)
     }
 
     /**
@@ -117,7 +125,6 @@ class AiModuleProvider(private val context: Context) {
         const val DEFAULT_MODEL = "meta-llama/llama-3.3-70b-instruct"
 
         private const val KEY_BASE_URL = "ai_base_url"
-        private const val KEY_API_KEY = "ai_api_key"
         private const val KEY_MODEL = "ai_model"
 
         /** Strips markdown fences and anything before the first plugin marker. */

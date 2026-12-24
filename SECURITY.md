@@ -27,8 +27,9 @@ Network traffic happens only when you start a feature that needs it:
 | LAN / camera / printer / TV modules | devices on your own network |
 | QR spoofer, local chat, HID | a local server on your phone or a paired device |
 
-The AI key is stored in app preferences, not in a shared location. Uninstalling
-the app removes it.
+The AI key is stored encrypted on the device (EncryptedSharedPreferences,
+with a plain-preferences fallback only when the device Keystore is
+unavailable), not in a shared location. Uninstalling the app removes it.
 
 ## Permissions and why they exist
 
