@@ -66,7 +66,9 @@ fun Modifier.functionCardSharedBounds(route: String): Modifier {
         sharedBounds(
             sharedContentState = rememberSharedContentState(key = functionCardSharedKey(route)),
             animatedVisibilityScope = animatedVisibilityScope,
-            resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds,
+            // No resizeMode: scaleToBounds is already the default for
+            // sharedBounds. (ResizeMode.ScaleToBounds is a function, not a
+            // value, so passing it bare does not compile.)
         )
     }
 }
