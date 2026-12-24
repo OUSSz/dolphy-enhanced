@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.droid.dolphy.R
 import com.droid.dolphy.network.OuiDatabase
@@ -99,6 +100,19 @@ fun NrfDeviceCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
+                            text = vendor ?: stringResource(R.string.oui_unknown),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Text(
+                            text = "•",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                        Text(
                             text = getDeviceTypeLabel(device.type),
                             style = MaterialTheme.typography.labelSmall,
                             color = colorScheme.onSurfaceVariant
@@ -163,13 +177,11 @@ fun NrfDeviceCard(
                         valueColor = Color.White
                     )
 
-                    if (vendor != null) {
-                        DetailRow(
-                            label = stringResource(R.string.oui_vendor),
-                            value = vendor,
-                            valueColor = Color.White
-                        )
-                    }
+                    DetailRow(
+                        label = stringResource(R.string.oui_vendor),
+                        value = vendor ?: stringResource(R.string.oui_unknown),
+                        valueColor = Color.White
+                    )
 
 
                     DetailRow(

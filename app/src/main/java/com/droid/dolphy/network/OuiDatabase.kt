@@ -35,13 +35,29 @@ object OuiDatabase {
 
     fun size(context: Context): Int = table(context).size
 
-    /** "00:03:93" for a full address, or null when the prefix is unknown. */
-    fun vendor(context: Context, address: String?): String? {
+    /**
+     * The OUI prefix of an address — its first three octets, upper-cased —
+     * or null when the address has no usable prefix. Pure, so unit tests
+     * can check the normalisation without assets.
+     */
+    internal fun prefixOf(address: String?): String? {
         if (address.isNullOrBlank()) return null
         val prefix = address.trim().uppercase().take(8)
-        if (prefix.length < 8) return null
-        return table(context)[prefix]
+        return if (prefix.length < 8) null else prefix
     }
+
+    /**
+     * Pure lookup against an already-loaded table — the unit-testable core
+     * of [vendor]. Returns the manufacturer name, or null when the prefix
+     * is not in the table.
+     */
+    internal fun vendorIn(table: Map<String, String>, address: String?): String? {
+        val prefix = prefixOf(address) ?: return null
+        return table[prefix]
+    }
+
+    /** The manufacturer name for a full address, or null when the prefix is unknown. */
+    fun vendor(context: Context, address: String?): String? = vendorIn(table(context), address)
 
     /** True when the prefix is in the table — used to show "unknown" honestly. */
     fun isKnown(context: Context, address: String?): Boolean = vendor(context, address) != null
