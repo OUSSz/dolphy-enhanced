@@ -157,6 +157,11 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation(libs.androidx.security.crypto)
+    // Baseline profile (item 19): installs baseline-prof.txt on first launch
+    // so sideloaded APKs get the startup profile too — Google Play applies
+    // it itself, a direct install does not. No code changes needed: its
+    // androidx.startup initializer runs automatically.
+    implementation(libs.androidx.profileinstaller)
 
     implementation("no.nordicsemi.android:ble:2.7.2")
     implementation("no.nordicsemi.android:ble-ktx:2.7.2")
