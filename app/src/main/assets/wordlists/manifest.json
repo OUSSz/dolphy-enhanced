@@ -1,17 +1,53 @@
 {
-  "version": 2,
   "packs": [
     {
-      "id": "common",
       "file": "common.txt",
-      "titleKey": "wordlist_common_title",
-      "minLength": 8
+      "id": "common",
+      "minLength": 8,
+      "titleKey": "wordlist_common_title"
     },
     {
-      "id": "router_defaults",
       "file": "router_defaults.txt",
-      "titleKey": "wordlist_router_title",
-      "minLength": 8
+      "id": "router_defaults",
+      "minLength": 8,
+      "titleKey": "wordlist_router_title"
+    },
+    {
+      "file": "common_ar.txt",
+      "id": "common_ar",
+      "minLength": 8,
+      "titleKey": "wordlist_ar_title"
+    },
+    {
+      "file": "common_es.txt",
+      "id": "common_es",
+      "minLength": 8,
+      "titleKey": "wordlist_es_title"
+    },
+    {
+      "file": "common_fr.txt",
+      "id": "common_fr",
+      "minLength": 8,
+      "titleKey": "wordlist_fr_title"
+    },
+    {
+      "file": "common_ja.txt",
+      "id": "common_ja",
+      "minLength": 8,
+      "titleKey": "wordlist_ja_title"
+    },
+    {
+      "file": "common_ru.txt",
+      "id": "common_ru",
+      "minLength": 8,
+      "titleKey": "wordlist_ru_title"
+    },
+    {
+      "file": "common_zh.txt",
+      "id": "common_zh",
+      "minLength": 8,
+      "titleKey": "wordlist_zh_title"
     }
-  ]
+  ],
+  "version": 2
 }

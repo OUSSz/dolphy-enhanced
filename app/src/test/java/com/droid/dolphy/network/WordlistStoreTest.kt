@@ -148,7 +148,7 @@ class WordlistStoreTest {
         val packs = store.bundledPacks()
         assertEquals(1, packs.size)
         assertEquals(WordlistStore.GENERATED_ID, packs[0].id)
-        assertEquals(420_000, packs[0].count)
+        assertEquals(500_000, packs[0].count)
         assertTrue(packs[0].builtin)
     }
 
@@ -168,7 +168,7 @@ class WordlistStoreTest {
 
     @Test
     fun `count for the generated pack is the sum of the recipe limits`() {
-        assertEquals(420_000, store.countFor(WordlistStore.GENERATED_ID))
+        assertEquals(500_000, store.countFor(WordlistStore.GENERATED_ID))
     }
 
     @Test

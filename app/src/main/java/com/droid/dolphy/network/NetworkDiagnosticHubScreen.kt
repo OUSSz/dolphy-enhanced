@@ -22,6 +22,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -192,6 +193,8 @@ private class PasswordGroup(
     val name: String,
     val wordlistId: String? = null,
     initial: List<String> = emptyList(),
+    /** True for packs shipped in the APK (see [WordlistStore.bundledPacks]). */
+    val builtin: Boolean = false,
 ) {
     var selected by mutableStateOf(true)
     var count by mutableStateOf(initial.size)
@@ -218,6 +221,19 @@ private class PasswordGroup(
         fun builtin(name: String, store: WordlistStore, packId: String): PasswordGroup {
             val lines = store.bundledSequence(packId).toList()
             return PasswordGroup(name, null, lines)
+        }
+
+        /**
+         * A bundled pack from the manifest, streamed from assets instead of
+         * held in memory. The valid count is counted once here so the row
+         * shows the real number of usable (>= 8 char) entries.
+         */
+        fun bundled(entry: WordlistStore.Entry, store: WordlistStore): PasswordGroup {
+            val valid = store.bundledSequence(entry.id).count { it.length >= 8 }
+            return PasswordGroup(entry.title, entry.id, builtin = true).apply {
+                count = entry.count
+                validCount = valid
+            }
         }
     }
 }
@@ -306,6 +322,11 @@ fun NetworkDiagnosticHubScreen(navController: NavController) {
 
     val prefs = remember { context.getSharedPreferences("wifi_passwords", Context.MODE_PRIVATE) }
     val wordlistStore = remember { WordlistStore(context) }
+    // Bundled language packs from the manifest, resolved once: the password
+    // dialog offers the ones the user has not added yet.
+    val bundledEntries = remember {
+        wordlistStore.bundledPacks().filter { it.id != WordlistStore.GENERATED_ID }
+    }
     val stockGroupName = stringResource(R.string.wordlist_common_title)
     val generatedGroupName = stringResource(R.string.wordlist_generated_title)
 
@@ -334,9 +355,15 @@ fun NetworkDiagnosticHubScreen(navController: NavController) {
                         PasswordGroup.imported(generatedEntry()).apply { selected = dto.selected }
                     dto.wordlistId != null -> {
                         // Drop entries whose file disappeared (uninstall, cleanup…).
+                        // Bundled packs live in the manifest, not the import index,
+                        // so look there too — otherwise a language pack added from
+                        // the picker would vanish on the next launch.
                         val entry = wordlistStore.importedPacks().firstOrNull { it.id == dto.wordlistId }
+                            ?: wordlistStore.bundledPacks().firstOrNull { it.id == dto.wordlistId }
                         entry?.let {
-                            PasswordGroup.imported(it).apply { selected = dto.selected }
+                            val group = if (it.builtin) PasswordGroup.bundled(it, wordlistStore)
+                            else PasswordGroup.imported(it)
+                            group.apply { selected = dto.selected }
                         }
                     }
                     dto.passwords.isNotEmpty() ->
@@ -1815,8 +1842,18 @@ fun NetworkDiagnosticHubScreen(navController: NavController) {
     }
 
     if (showPasswordDialog) {
+        val addedIds = passwordGroups.mapNotNull { it.wordlistId }.toSet()
+        val addedNames = passwordGroups.map { it.name }.toSet()
+        // The legacy "common" group is held in memory (no wordlistId), so
+        // match it by its localised title as well.
+        val availablePacks = bundledEntries.filter { it.id !in addedIds && it.title !in addedNames }
         BrutePasswordDialog(
             passwordGroups = passwordGroups,
+            availablePacks = availablePacks,
+            onAddPack = { entry ->
+                passwordGroups.add(PasswordGroup.bundled(entry, wordlistStore))
+                saveGroups(passwordGroups)
+            },
             onImport = { fileImportLauncher.launch("text/plain") },
             onDismiss = { showPasswordDialog = false },
             onSave = { saveGroups(passwordGroups) }
@@ -2067,10 +2104,13 @@ private fun testPasswordViaSuggestion(
 @Composable
 private fun BrutePasswordDialog(
     passwordGroups: MutableList<PasswordGroup>,
+    availablePacks: List<WordlistStore.Entry>,
+    onAddPack: (WordlistStore.Entry) -> Unit,
     onImport: () -> Unit,
     onDismiss: () -> Unit,
     onSave: () -> Unit
 ) {
+    var showAddPackDialog by remember { mutableStateOf(false) }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(dismissOnClickOutside = true)
@@ -2189,9 +2229,15 @@ private fun BrutePasswordDialog(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        if (group.isImported) {
+                                        if (group.builtin) {
                                             Text(
-                                                text = "imported",
+                                                text = stringResource(R.string.wordlist_builtin),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        } else if (group.isImported && group.wordlistId != WordlistStore.GENERATED_ID) {
+                                            Text(
+                                                text = stringResource(R.string.wordlist_imported),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -2201,6 +2247,15 @@ private fun BrutePasswordDialog(
                             }
                             }
                         }
+                    }
+                }
+
+                if (availablePacks.isNotEmpty()) {
+                    FilledTonalButton(
+                        onClick = { showAddPackDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.wordlist_add_pack))
                     }
                 }
 
@@ -2214,6 +2269,47 @@ private fun BrutePasswordDialog(
                 }
             }
         }
+    }
+
+    if (showAddPackDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddPackDialog = false },
+            title = { Text(stringResource(R.string.wordlist_add_pack_title)) },
+            text = {
+                LazyColumn(
+                    contentPadding = PaddingValues(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(availablePacks, key = { it.id }) { pack ->
+                        MaterialCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onAddPack(pack)
+                                    showAddPackDialog = false
+                                },
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            cornerRadius = 12.dp,
+                            contentPadding = 0.dp
+                        ) {
+                            Text(
+                                text = pack.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showAddPackDialog = false }) {
+                    Text(stringResource(R.string.cd_close))
+                }
+            }
+        )
     }
 }
 

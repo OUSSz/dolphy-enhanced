@@ -4,6 +4,34 @@ All notable changes to Dolphy Enhanced are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses `versionCode = MAJOR * 10 + MINOR` (`3.9` → `39`).
 
+## [Unreleased]
+
+### Added
+
+- **Wordlist packs in more languages (#10).** The brute-force password
+  dialog can now add bundled wordlist packs per language, from a picker
+  ("Add a language pack") that lists the packs not added yet:
+  Arabic (`common_ar.txt`, 223 entries), Spanish (`common_es.txt`, 235),
+  French (`common_fr.txt`, 199), Japanese (`common_ja.txt`, 212),
+  Russian (`common_ru.txt`, 202) and Chinese (`common_zh.txt`, 179) —
+  common passwords in each language (local words and names, keyboard
+  walks, and `123` / `2024` suffixed forms), declared in
+  `assets/wordlists/manifest.json` with localised titles. Added packs are
+  streamed from assets like imported lists, shown with a "Built-in" badge,
+  and restored on the next launch (previously only imported lists were
+  restored, so a bundled pack would have vanished).
+- **Cyrillic and CJK keyboard patterns in `WordlistGenerator`.** Two new
+  recipes walk the non-Latin keyboard rows the way `qwertyuiop` walks the
+  Latin ones: `keyboard_cyrillic` (the three ЙЦУКЕН rows, 56 candidates)
+  and `keyboard_cjk` (the four kana rows of the Japanese JIS keyboard, 92
+  candidates). The rows are written as `\u` escapes: they are layout data,
+  not user-visible text, and the i18n guard counts raw Cyrillic literals.
+  The generated pack grows from 420,000 to 500,000 candidates.
+- `WordlistPacksTest`: the manifest and every pack file are verified in
+  CI — pack ids and title keys, no duplicate or unusable lines, at least
+  50 usable (>= 8 char) entries per pack, and words in each pack's own
+  script.
+
 ## [3.9] — 2026-12-17
 
 ### Fixed

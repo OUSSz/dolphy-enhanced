@@ -67,8 +67,12 @@ python tools/i18n/check_coverage.py   # coverage, broken XML, %arg mismatches, d
   hard cap of 5M lines per import.
 - Imported lists are written to `filesDir/wordlists/<id>.txt`; only a small
   `index.json` (id, title, count, date) is kept. Preferences never grow.
-- Two bundled packs in `assets/wordlists/` (`common.txt` 264 entries,
-  `router_defaults.txt` 118), declared in `manifest.json`, read lazily.
+- Eight bundled packs in `assets/wordlists/` (`common.txt` 264 entries,
+  `router_defaults.txt` 118, plus six language packs — `common_ar.txt` 223,
+  `common_es.txt` 235, `common_fr.txt` 199, `common_ja.txt` 212,
+  `common_ru.txt` 202, `common_zh.txt` 179), declared in `manifest.json`,
+  read lazily. Language packs are added from the brute-force dialog's
+  "Add a language pack" picker and restored on the next launch.
 - The brute-force loop now consumes a `Sequence<String>`: memory stays flat and
   the progress line shows `[n/~planned]`.
 

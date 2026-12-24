@@ -63,7 +63,7 @@ class WordlistStore(private val context: Context) {
         val fromAssets = readManifest().packs.map { ref ->
             Entry(
                 id = ref.id,
-                title = ref.id,
+                title = localizedTitle(ref.titleKey, ref.id),
                 count = countLines(assetPath(ref.file)),
                 minLength = ref.minLength,
                 builtin = true,
@@ -75,6 +75,25 @@ class WordlistStore(private val context: Context) {
             count = WordlistGenerator.recipes.sumOf { it.limit },
             builtin = true,
         )
+    }
+
+    /**
+     * Resolves a manifest `titleKey` to the localised pack title. The keys
+     * live in `res/values/strings.xml` next to the other wordlist titles
+     * (`R.string.wordlist_common_title`, `R.string.wordlist_ar_title`,
+     * `R.string.wordlist_es_title`, `R.string.wordlist_fr_title`,
+     * `R.string.wordlist_ja_title`, `R.string.wordlist_ru_title`,
+     * `R.string.wordlist_zh_title`, `R.string.wordlist_router_title`) and
+     * are resolved here instead of in the UI so the store stays the single
+     * place that knows the manifest. Falls back to the pack id when the key
+     * is blank or missing, so a stale manifest never breaks the list.
+     */
+    private fun localizedTitle(titleKey: String, fallback: String): String {
+        if (titleKey.isBlank()) return fallback
+        return runCatching {
+            val resId = context.resources.getIdentifier(titleKey, "string", context.packageName)
+            if (resId != 0) context.getString(resId) else fallback
+        }.getOrDefault(fallback)
     }
 
     /** Streams a bundled pack. */
