@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.droid.dolphy.R
+import com.droid.dolphy.isLightTheme
 import com.droid.dolphy.qr.QrAudioSpooferViewModel
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -100,10 +101,10 @@ fun NfcAudioSpooferScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("NFC Audio Spoof", color = Color.White) },
+                title = { Text("NFC Audio Spoof", color = MaterialTheme.colorScheme.onSurface) },
                 navigationIcon = {
                     DolphyIconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = MaterialTheme.colorScheme.onSurface)
                     }
                 },
                 actions = {
@@ -177,14 +178,14 @@ fun NfcAudioSpooferScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             if (!nfcReady) stringResource(R.string.nfc_spoof_nfc_off) else stringResource(R.string.nfc_spoof_ready_to_start),
-                            color = if (!nfcReady) accentColor else Color.Gray,
+                            color = if (!nfcReady) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp
                         )
                         if (!nfcReady) {
                             Text(
                                 stringResource(R.string.nfc_spoof_enable_nfc),
-                                color = Color.Gray,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp
                             )
                         }
@@ -197,7 +198,7 @@ fun NfcAudioSpooferScreen(
                 horizontalArrangement = Arrangement.Center,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(spoofUrl, color = Color.Gray, fontSize = 12.sp)
+                Text(spoofUrl, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 if (isStarted && serverIp != null) {
                     val clipboard = LocalClipboardManager.current
                     val context = LocalContext.current
@@ -220,7 +221,7 @@ fun NfcAudioSpooferScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
 
-            Text(stringResource(R.string.nfc_spoof_choose_page), color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.nfc_spoof_choose_page), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(8.dp))
             Box(modifier = Modifier.fillMaxWidth()) {
                 Card(
@@ -235,9 +236,9 @@ fun NfcAudioSpooferScreen(
                         Text(
                             pages.find { it.first == pageType }?.second ?: stringResource(R.string.nfc_spoof_select_page),
                             modifier = Modifier.weight(1f),
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                        Icon(Icons.Default.ArrowDropDown, null, tint = Color.White)
+                        Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
                 DropdownMenu(
@@ -269,7 +270,7 @@ fun NfcAudioSpooferScreen(
                 uri?.let { viewModel.addCustomAudio(it) }
             }
 
-            Text(stringResource(R.string.nfc_spoof_soundboard), color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.nfc_spoof_soundboard), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
             Text(stringResource(R.string.connected_devices_count, deviceCount), color = accentColor, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -292,7 +293,7 @@ fun NfcAudioSpooferScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoundButton("", null, accentColor, "🐷") { viewModel.sendCommand("PLAY:vizg_svini.mp3") }
-                SoundButton("", Icons.Default.Add, Color.Gray) {
+                SoundButton("", Icons.Default.Add, MaterialTheme.colorScheme.onSurfaceVariant) {
                     audioPickerLauncher.launch("audio/*")
                 }
             }
@@ -301,7 +302,7 @@ fun NfcAudioSpooferScreen(
 
 
             var ttsText by remember { mutableStateOf("") }
-            Text(stringResource(R.string.nfc_spoof_tts), color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.nfc_spoof_tts), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -314,10 +315,10 @@ fun NfcAudioSpooferScreen(
                     modifier = Modifier.weight(1f),
                     placeholder = { Text(stringResource(R.string.nfc_spoof_enter_text), fontSize = 14.sp) },
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.White.copy(alpha = 0.05f),
-                        unfocusedContainerColor = Color.White.copy(alpha = 0.05f),
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                         cursorColor = accentColor,
                         focusedIndicatorColor = accentColor,
                         unfocusedIndicatorColor = Color.Transparent
@@ -343,14 +344,14 @@ fun NfcAudioSpooferScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
 
-            Text(stringResource(R.string.nfc_spoof_terminal_logs), color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.nfc_spoof_terminal_logs), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(8.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(alpha = 0.4f))
+                    .background(if (isLightTheme()) MaterialTheme.colorScheme.surfaceContainer else Color.Black.copy(alpha = 0.4f))
                     .padding(12.dp)
             ) {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -390,7 +391,7 @@ fun RowScope.SoundButton(label: String, icon: ImageVector?, color: Color, emoji:
             }
             if (label.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Medium)
             }
         }
     }

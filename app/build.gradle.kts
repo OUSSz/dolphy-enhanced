@@ -151,12 +151,17 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.5.0-alpha15")
     implementation("com.google.android.material:material:1.13.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
-    implementation("androidx.navigation:navigation-compose:2.7.7")
+    implementation("androidx.navigation:navigation-compose:2.8.9")
     implementation("io.coil-kt:coil-compose:2.6.0")
     implementation("androidx.compose.material:material-icons-extended:1.6.8")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation(libs.androidx.security.crypto)
+    // Baseline profile (item 19): installs baseline-prof.txt on first launch
+    // so sideloaded APKs get the startup profile too — Google Play applies
+    // it itself, a direct install does not. No code changes needed: its
+    // androidx.startup initializer runs automatically.
+    implementation(libs.androidx.profileinstaller)
 
     implementation("no.nordicsemi.android:ble:2.7.2")
     implementation("no.nordicsemi.android:ble-ktx:2.7.2")

@@ -56,6 +56,8 @@ fun functionDestinationSections(): List<Pair<String, List<FunctionDestination>>>
     val qrTitle = stringResource(R.string.other_qr_tools)
     val qrDesc = stringResource(R.string.other_qr_tools_desc)
     val netHubDesc = stringResource(R.string.network_hub_card_description)
+    val wifiScannerTitle = stringResource(R.string.wifi_scanner_title)
+    val wifiScannerDesc = stringResource(R.string.wifi_scanner_desc)
     val tvCastTitle = stringResource(R.string.smarttv_cast_title)
     val tvCastDesc = stringResource(R.string.smarttv_cast_card_description)
     val lanTitle = stringResource(R.string.lan_tools_title)
@@ -134,6 +136,7 @@ fun functionDestinationSections(): List<Pair<String, List<FunctionDestination>>>
             ),
             FunctionDestination(Icons.Default.QrCodeScanner, qrTitle, qrDesc, "other/qr_tools", OtherSections.OTHER),
             FunctionDestination(Icons.Filled.WifiOff, "WI-FI Attacks", netHubDesc, "other/network_diagnostic_hub", OtherSections.OTHER),
+            FunctionDestination(Icons.Default.Wifi, wifiScannerTitle, wifiScannerDesc, "other/wifi_scanner", OtherSections.OTHER),
             FunctionDestination(Icons.Default.Cast, tvCastTitle, tvCastDesc, "other/smarttv_cast", OtherSections.OTHER),
             FunctionDestination(Icons.Default.Router, lanTitle, lanDesc, "other/lan_scanner", OtherSections.OTHER),
             FunctionDestination(

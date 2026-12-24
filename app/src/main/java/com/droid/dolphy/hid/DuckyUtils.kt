@@ -90,7 +90,12 @@ object DuckyUtils {
         }
     }
 
-    suspend fun execute(connection: HidController, commands: List<DuckyCommand>, onProgress: (Float) -> Unit = {}) {
+    suspend fun execute(
+        connection: HidController,
+        commands: List<DuckyCommand>,
+        layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
+        onProgress: (Float) -> Unit = {},
+    ) {
         val total = commands.size.toFloat()
         try {
             commands.forEachIndexed { index, command ->
@@ -98,7 +103,7 @@ object DuckyUtils {
                     when (command) {
                         is DuckyCommand.Delay -> delay(command.ms)
                         is DuckyCommand.TypeText -> {
-                            typeText(connection, command.text)
+                            typeText(connection, command.text, layout)
                             if (command.submit) tapKey(connection, "ENTER")
                         }
                         is DuckyCommand.Press -> {
@@ -124,39 +129,29 @@ object DuckyUtils {
         }
     }
 
-    suspend fun typeText(connection: HidController, text: String) {
+    /**
+     * Types [text] on a host using [layout]: each character is sent as the
+     * physical key (plus modifiers) that produces it on that layout.
+     * Characters the layout cannot type are skipped, as before.
+     */
+    suspend fun typeText(
+        connection: HidController,
+        text: String,
+        layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
+    ) {
         text.forEach { ch ->
             try {
-                when {
-                    ch in 'a'..'z' -> tapKey(connection, ch.uppercaseChar().toString())
-                    ch in 'A'..'Z' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), ch.toString())
-                    ch in '0'..'9' -> tapKey(connection, ch.toString())
-                    ch == ' ' -> tapKey(connection, "SPACE")
-                    ch == '\n' -> tapKey(connection, "ENTER")
-                    ch == '-' -> tapKey(connection, "MINUS")
-                    ch == '_' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "MINUS")
-                    ch == '=' -> tapKey(connection, "EQUAL")
-                    ch == '+' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "EQUAL")
-                    ch == '.' -> tapKey(connection, "DOT")
-                    ch == ',' -> tapKey(connection, "COMMA")
-                    ch == '/' -> tapKey(connection, "SLASH")
-                    ch == ':' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "SEMICOLON")
-                    ch == ';' -> tapKey(connection, "SEMICOLON")
-                    ch == '\\' -> tapKey(connection, "BACKSLASH")
-                    ch == '"' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "APOSTROPHE")
-                    ch == '\'' -> tapKey(connection, "APOSTROPHE")
-                    ch == '(' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "9")
-                    ch == ')' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "0")
-                    ch == '!' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "1")
-                    ch == '?' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "SLASH")
-                    ch == '@' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "2")
-                    ch == '#' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "3")
-                    ch == '$' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "4")
-                    ch == '%' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "5")
-                    ch == '^' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "6")
-                    ch == '&' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "7")
-                    ch == '*' -> tapModifiersAndKey(connection, listOf("MOD_LSHIFT"), "8")
-                    else -> Unit
+                val stroke = layout.strokeFor(ch)
+                if (stroke != null) {
+                    if (stroke.modifiers.isEmpty()) {
+                        tapKey(connection, stroke.key)
+                    } else {
+                        tapModifiersAndKey(connection, stroke.modifiers, stroke.key)
+                    }
+                    if (stroke.deadKey) {
+                        // Dead accent key: a following space emits the accent on its own.
+                        tapKey(connection, "SPACE")
+                    }
                 }
             } catch (e: SecurityException) {
 
@@ -183,8 +178,12 @@ object DuckyUtils {
         } catch (e: SecurityException) { }
     }
 
-    suspend fun type(connection: HidController, text: String) {
-        typeText(connection, text)
+    suspend fun type(
+        connection: HidController,
+        text: String,
+        layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
+    ) {
+        typeText(connection, text, layout)
     }
 
 }

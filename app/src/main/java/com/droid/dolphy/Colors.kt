@@ -1,6 +1,11 @@
 package com.droid.dolphy
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import kotlin.math.max
+import kotlin.math.min
 
 
 val DarkBackground = Color(0xFF0F0E0D)
@@ -78,6 +83,77 @@ fun contrastingContentColor(color: Color): Color {
     val luminance = 0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
     return if (luminance > 0.56f) Color(0xFF18120D) else Color.White
 }
+
+/**
+ * Light-theme contrast helpers (item 20).
+ *
+ * The Material tonal-spot scheme already gives the main screens contrast-safe
+ * roles, but several tool screens still use hardcoded bright colours
+ * (status green/orange/blue/red, raw section accents) as text or icon tints
+ * on light surfaces, where they fall to ~1.3-3.7:1 — far below WCAG AA.
+ * These helpers fix that at the token level: in a light theme a colour is
+ * darkened just enough to reach AA against the light surface; in a dark
+ * theme it is returned unchanged, so the dark theme is pixel-identical.
+ */
+
+/** WCAG 2.1 relative luminance of an sRGB colour (alpha is ignored). */
+fun relativeLuminance(color: Color): Float {
+    fun linear(channel: Float): Float =
+        if (channel <= 0.04045f) channel / 12.92f
+        else Math.pow(((channel + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+    return 0.2126f * linear(color.red) +
+        0.7152f * linear(color.green) +
+        0.0722f * linear(color.blue)
+}
+
+/** WCAG 2.1 contrast ratio between two colours, in the range 1.0..21.0. */
+fun contrastRatio(foreground: Color, background: Color): Float {
+    val lighter = max(relativeLuminance(foreground), relativeLuminance(background))
+    val darker = min(relativeLuminance(foreground), relativeLuminance(background))
+    return (lighter + 0.05f) / (darker + 0.05f)
+}
+
+/**
+ * Darkens [color] toward black in 5% steps until it reaches [minRatio]
+ * against [background]. Returns [color] unchanged when it already passes,
+ * and [Color.Black] in the limit (21:1 against white), so it always
+ * terminates with a passing colour.
+ */
+fun darkenToContrast(
+    color: Color,
+    background: Color,
+    minRatio: Float = 4.5f,
+): Color {
+    if (contrastRatio(color, background) >= minRatio) return color
+    var factor = 0.95f
+    while (factor > 0f) {
+        val candidate = Color(
+            red = color.red * factor,
+            green = color.green * factor,
+            blue = color.blue * factor,
+            alpha = color.alpha,
+        )
+        if (contrastRatio(candidate, background) >= minRatio) return candidate
+        factor -= 0.05f
+    }
+    return Color.Black.copy(alpha = color.alpha)
+}
+
+/** True when the current Material colour scheme is a light scheme. */
+@Composable
+fun isLightTheme(): Boolean =
+    MaterialTheme.colorScheme.background.luminance() >= 0.5f
+
+/**
+ * Returns a version of [color] that stays readable on light surfaces: in a
+ * light theme the colour is darkened until it reaches WCAG AA (4.5:1) against
+ * white — the lightest surface, so every light surface passes; in a dark
+ * theme the colour is returned unchanged. Use it for hardcoded accent/status
+ * colours used as text or icon tints instead of the raw colour.
+ */
+@Composable
+fun lightSafeColor(color: Color): Color =
+    if (isLightTheme()) darkenToContrast(color, Color.White) else color
 
 
 

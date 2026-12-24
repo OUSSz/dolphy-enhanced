@@ -67,6 +67,8 @@ val keyCodes = mapOf<String, Byte>(
     "DOT" to 0x37,
     "SLASH" to 0x38,
     "CAPSLOCK" to 0x39,
+    // ISO extra key between Left Shift and Z (0x64): < > on AZERTY/QWERTZ.
+    "NONUSBACKSLASH" to 0x64,
     "SCROLLLOCK" to 0x47,
     "NUMLOCK" to 0x53,
 

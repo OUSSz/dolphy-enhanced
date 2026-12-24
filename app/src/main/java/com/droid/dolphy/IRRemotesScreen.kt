@@ -2217,16 +2217,16 @@ private fun UniversalVerticalPair(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     actionIcon(top)?.let {
-                        Icon(it, contentDescription = null, tint = Color.White)
+                        Icon(it, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                         Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Text(top.displayName, color = Color.White)
+                    Text(top.displayName, color = MaterialTheme.colorScheme.onSurface)
                 }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(Color.White.copy(alpha = 0.35f))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
                 )
                 Row(
                     modifier = Modifier
@@ -2237,10 +2237,10 @@ private fun UniversalVerticalPair(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     actionIcon(bottom)?.let {
-                        Icon(it, contentDescription = null, tint = Color.White)
+                        Icon(it, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                         Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Text(bottom.displayName, color = Color.White)
+                    Text(bottom.displayName, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -2631,7 +2631,7 @@ fun UserIrRemotesScreen(navController: NavController) {
                         Icon(
                             imageVector = Icons.Default.Edit,
                             contentDescription = stringResource(R.string.ir_edit_mode),
-                            tint = Color.White
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     if (editMode) {

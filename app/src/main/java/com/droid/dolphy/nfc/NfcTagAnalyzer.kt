@@ -57,10 +57,22 @@ object NfcTagAnalyzer {
 
         val ntag = detectNtag21x(tag)
         val isReadOnly = writable?.not()
+        // ATQA/SAK come from discovery — no connection needed. They are what
+        // the card database resolves the tag against after the scan.
+        val nfcA = NfcA.get(tag)
+        val atqaHex = nfcA?.atqa?.let { atqa ->
+            if (atqa.size == 2) {
+                val value = ((atqa[1].toInt() and 0xFF) shl 8) or (atqa[0].toInt() and 0xFF)
+                "0x%04X".format(value)
+            } else {
+                null
+            }
+        }
+        val sakHex = nfcA?.let { "0x%02X".format(it.sak.toInt() and 0xFF) }
         val emv = detectEmv(context, tag)
 
         val (type, emvDetected, emvInfo) = if(emv != null) {
-            Triple("EMV Contactless", true, emv)
+            Triple("EMV Contactless", true, emv.info)
         } else if(ndefRecordType != null) {
             Triple("NDEF", false, null)
         } else if(techSimple.contains("IsoDep")) {
@@ -111,6 +123,9 @@ object NfcTagAnalyzer {
             analysisVerdict = verdict,
             emvDetected = emvDetected,
             emvInfo = emvInfo,
+            atqaHex = atqaHex,
+            sakHex = sakHex,
+            aidsCsv = emv?.aids?.takeIf { it.isNotEmpty() }?.joinToString(","),
         )
     }
 
@@ -164,7 +179,13 @@ object NfcTagAnalyzer {
         }
     }
 
-    private fun detectEmv(context: Context, tag: Tag): String? {
+    /** EMV info text for the result screen plus the raw AIDs for card lookup. */
+    private data class EmvDetection(
+        val info: String,
+        val aids: List<String>,
+    )
+
+    private fun detectEmv(context: Context, tag: Tag): EmvDetection? {
         val isoDep = IsoDep.get(tag) ?: return null
         return try {
             isoDep.connect()
@@ -188,7 +209,7 @@ object NfcTagAnalyzer {
                     .distinct()
                 val paymentSystem = detectPaymentSystem(aids, appLabels)
 
-                return buildString {
+                val info = buildString {
                     appendLine(context.getString(R.string.nfc_emv_type))
                     appendLine(context.getString(R.string.nfc_emv_standard))
                     appendLine(context.getString(R.string.nfc_emv_apdu))
@@ -201,6 +222,7 @@ object NfcTagAnalyzer {
                         append(context.getString(R.string.nfc_emv_app_label, appLabels.joinToString(", ")))
                     }
                 }
+                return EmvDetection(info = info, aids = aids)
             }
             null
         } catch (_: Exception) {

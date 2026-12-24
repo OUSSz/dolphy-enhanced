@@ -99,6 +99,7 @@ import com.droid.dolphy.LocalLiquidGlassNav
 import com.droid.dolphy.LocalLiquidGlassTopBars
 import com.droid.dolphy.R
 import com.droid.dolphy.SectionTopBar
+import com.droid.dolphy.lightSafeColor
 import androidx.core.app.ActivityCompat
 import androidx.core.view.WindowCompat
 import com.kyant.backdrop.backdrops.emptyBackdrop
@@ -353,6 +354,11 @@ class HidKeyboardActivity : ComponentActivity(), KeyboardService.Listener {
                     val devices = deviceMap.value.values.toList().sortedWith(compareByDescending<BtDevice> { it.paired }.thenBy { it.name })
                     var selectedAddress by remember { mutableStateOf<String?>(null) }
                     var selectedName by remember { mutableStateOf<String?>(null) }
+                    var layout by remember { mutableStateOf(HidKeyboardLayout.load(settingsPrefs)) }
+                    val onLayoutChange: (HidKeyboardLayout) -> Unit = {
+                        layout = it
+                        HidKeyboardLayout.save(settingsPrefs, it)
+                    }
 
                     BackHandler(enabled = showKeyboard) {
                         if (controlScreenMode.value == ControlScreenMode.BadHid) {
@@ -366,7 +372,13 @@ class HidKeyboardActivity : ComponentActivity(), KeyboardService.Listener {
                         if (activeConn != null) {
                             if (controlScreenMode.value == ControlScreenMode.Pc) {
                                 Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
-                                    PcHidWorkspaceScreen(activeConn, capsLockState.value, onBack = { disconnectAndExitToOther() })
+                                    PcHidWorkspaceScreen(
+                                        activeConn,
+                                        capsLockState.value,
+                                        onBack = { disconnectAndExitToOther() },
+                                        layout = layout,
+                                        onLayoutChange = onLayoutChange,
+                                    )
                                 }
                             } else {
                                 Scaffold(
@@ -393,7 +405,9 @@ class HidKeyboardActivity : ComponentActivity(), KeyboardService.Listener {
                                             isBadHidMode = controlScreenMode.value == ControlScreenMode.BadHid,
                                             onModeChange = { isBad: Boolean ->
                                                 controlScreenMode.value = if (isBad) ControlScreenMode.BadHid else ControlScreenMode.Mobile
-                                            }
+                                            },
+                                            layout = layout,
+                                            onLayoutChange = onLayoutChange,
                                         )
                                     }
                                 }
@@ -447,7 +461,7 @@ class HidKeyboardActivity : ComponentActivity(), KeyboardService.Listener {
                             val (statusText, statusColor) = when (status) {
                                 HidStatus.Disconnected -> stringResource(R.string.hid_not_connected) to MaterialTheme.colorScheme.error
                                 HidStatus.Connecting -> stringResource(R.string.hid_connecting) to MaterialTheme.colorScheme.secondary
-                                is HidStatus.Connected -> stringResource(R.string.hid_connected, status.deviceName) to Color(0xFF4CAF50)
+                                is HidStatus.Connected -> stringResource(R.string.hid_connected, status.deviceName) to lightSafeColor(Color(0xFF4CAF50))
                             }
                             Text(statusText, color = statusColor, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                             if (showReconnectBanner.value) {
@@ -517,6 +531,12 @@ class HidKeyboardActivity : ComponentActivity(), KeyboardService.Listener {
                                     cancelLongConnectingWarning()
                                 }
                             }
+
+                            HidKeyboardLayoutPicker(
+                                layout = layout,
+                                onLayoutChange = onLayoutChange,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
 
                             com.droid.dolphy.AccentButton(
                                 onClick = {

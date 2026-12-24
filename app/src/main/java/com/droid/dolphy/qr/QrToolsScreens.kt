@@ -47,6 +47,7 @@ import com.droid.dolphy.M3SegmentedListItemSpacing
 import com.droid.dolphy.MaterialBackground
 import com.droid.dolphy.OrangeAccent
 import com.droid.dolphy.SectionTopBar
+import com.droid.dolphy.lightSafeColor
 import com.droid.dolphy.m3SegmentedItems
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -88,6 +89,23 @@ class QrToolsViewModel(context: Context) : ViewModel() {
         _savedQrs.value = _savedQrs.value + newQr
         saveQrs()
         return id
+    }
+
+    /**
+     * Records every entry of a batch generation in the history and returns the
+     * new ids in generation order, so the batch screen can show the results.
+     */
+    fun addBatch(contents: List<String>): List<String> {
+        val newQrs = contents.map { content ->
+            SavedQrCode(
+                id = java.util.UUID.randomUUID().toString(),
+                name = QrBatchParser.displayName(content),
+                content = content
+            )
+        }
+        _savedQrs.value = _savedQrs.value + newQrs
+        saveQrs()
+        return newQrs.map { it.id }
     }
 
     fun deleteQr(id: String) {
@@ -182,10 +200,28 @@ fun QrGeneratorMainScreen(navController: NavController) {
                     verticalArrangement = Arrangement.spacedBy(M3SegmentedListItemSpacing),
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    item {
+                        com.droid.dolphy.AccentButton(
+                            onClick = { navController.navigate("other/qr_batch") },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.QrCode, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.qr_batch_title), color = MaterialTheme.colorScheme.onPrimary)
+                        }
+                    }
+                    item {
+                        Text(
+                            text = stringResource(R.string.qr_history),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     if (savedQrs.isEmpty()) {
                         item {
                             Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(stringResource(R.string.qr_no_saved_qrs), color = Color.Gray)
+                                Text(stringResource(R.string.qr_no_saved_qrs), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     } else {
@@ -198,8 +234,13 @@ fun QrGeneratorMainScreen(navController: NavController) {
                                 leadingIcon = Icons.Default.QrCode,
                                 leadingIconTint = accentColor,
                                 trailingContent = {
-                                    DolphyIconButton(onClick = { viewModel.deleteQr(qr.id) }) {
-                                        Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFFF5252))
+                                    Row {
+                                        DolphyIconButton(onClick = { QrShare.shareQrImage(context, qr.content) }) {
+                                            Icon(Icons.Default.Share, contentDescription = stringResource(R.string.common_share), tint = accentColor)
+                                        }
+                                        DolphyIconButton(onClick = { viewModel.deleteQr(qr.id) }) {
+                                            Icon(Icons.Default.Delete, contentDescription = null, tint = lightSafeColor(Color(0xFFFF5252)))
+                                        }
                                     }
                                 },
                                 onClick = { navController.navigate("other/qr_detail/${qr.id}") },
@@ -266,6 +307,110 @@ fun QrGeneratorMainScreen(navController: NavController) {
 }
 
 @Composable
+fun QrBatchScreen(navController: NavController) {
+    val context = LocalContext.current
+    val viewModel: QrToolsViewModel = viewModel { QrToolsViewModel(context) }
+    val savedQrs by viewModel.savedQrs
+    var input by remember { mutableStateOf("") }
+    var generatedIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var generatedCount by remember { mutableStateOf(0) }
+    var wasLimited by remember { mutableStateOf(false) }
+    val accentColor = MaterialTheme.colorScheme.primary
+
+    // Results in generation order, read back from the history the batch just wrote to.
+    val generatedQrs = remember(savedQrs, generatedIds) {
+        val byId = savedQrs.associateBy { it.id }
+        generatedIds.mapNotNull { byId[it] }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        MaterialBackground(accentColor = accentColor) {
+            Column(
+                modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                SectionTopBar(
+                    title = stringResource(R.string.qr_batch_title),
+                    onBack = { navController.popBackStack() }
+                )
+
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    TextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        label = { Text(stringResource(R.string.qr_batch_input_label)) },
+                        placeholder = { Text(stringResource(R.string.qr_batch_hint)) },
+                        minLines = 6,
+                        maxLines = 10,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.1f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.1f),
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    )
+
+                    com.droid.dolphy.AccentButton(
+                        onClick = {
+                            val entries = QrBatchParser.parse(input)
+                            if (entries.isEmpty()) {
+                                Toast.makeText(context, context.getString(R.string.qr_batch_empty), Toast.LENGTH_SHORT).show()
+                            } else {
+                                generatedIds = viewModel.addBatch(entries)
+                                generatedCount = entries.size
+                                wasLimited = entries.size >= QrBatchParser.MAX_ENTRIES &&
+                                    QrBatchParser.nonBlankLineCount(input) > QrBatchParser.MAX_ENTRIES
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.QrCode, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.qr_batch_generate), color = MaterialTheme.colorScheme.onPrimary)
+                    }
+
+                    if (generatedIds.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.qr_batch_generated, generatedCount),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (wasLimited) {
+                            Text(
+                                text = stringResource(R.string.qr_batch_limited, QrBatchParser.MAX_ENTRIES),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(generatedQrs, key = { it.id }) { qr ->
+                            QrSavedCard(
+                                qr = qr,
+                                onDelete = {
+                                    viewModel.deleteQr(qr.id)
+                                    generatedIds = generatedIds - qr.id
+                                },
+                                onClick = { navController.navigate("other/qr_detail/${qr.id}") },
+                                onShare = { QrShare.shareQrImage(context, qr.content) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun QrToolFullCard(title: String, description: String, icon: ImageVector, onClick: () -> Unit) {
     val accentColor = MaterialTheme.colorScheme.primary
     Card(
@@ -304,7 +449,7 @@ fun QrToolFullCard(title: String, description: String, icon: ImageVector, onClic
 }
 
 @Composable
-fun QrSavedCard(qr: SavedQrCode, onDelete: () -> Unit, onClick: () -> Unit) {
+fun QrSavedCard(qr: SavedQrCode, onDelete: () -> Unit, onClick: () -> Unit, onShare: (() -> Unit)? = null) {
     val accentColor = MaterialTheme.colorScheme.primary
     Card(
         modifier = Modifier
@@ -349,6 +494,11 @@ fun QrSavedCard(qr: SavedQrCode, onDelete: () -> Unit, onClick: () -> Unit) {
                     fontSize = 12.sp,
                     maxLines = 1
                 )
+            }
+            if (onShare != null) {
+                DolphyIconButton(onClick = onShare) {
+                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.common_share), tint = accentColor)
+                }
             }
             DolphyIconButton(onClick = onDelete) {
                 Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
@@ -422,17 +572,33 @@ fun QrDetailScreen(qrId: String, navController: NavController) {
                         Spacer(modifier = Modifier.height(24.dp))
 
                         val clipboardManager = LocalClipboardManager.current
-                        com.droid.dolphy.AccentButton(
-                            onClick = {
-                                clipboardManager.setText(AnnotatedString(qr.content))
-                                Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                            shape = RoundedCornerShape(12.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Default.ContentCopy, null, tint = MaterialTheme.colorScheme.onPrimary)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Copy Content", color = MaterialTheme.colorScheme.onPrimary)
+                            com.droid.dolphy.AccentButton(
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(qr.content))
+                                    Toast.makeText(context, context.getString(R.string.qr_copied), Toast.LENGTH_SHORT).show()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.ContentCopy, null, tint = MaterialTheme.colorScheme.onPrimary)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.qr_copy_content), color = MaterialTheme.colorScheme.onPrimary)
+                            }
+                            com.droid.dolphy.AccentButton(
+                                onClick = { QrShare.shareQrImage(context, qr.content) },
+                                colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.Share, null, tint = MaterialTheme.colorScheme.onPrimary)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.common_share), color = MaterialTheme.colorScheme.onPrimary)
+                            }
                         }
                     }
                 }
@@ -797,7 +963,7 @@ fun RowScope.SoundButton(label: String, icon: ImageVector?, color: Color, emoji:
             }
             if (label.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Medium)
             }
         }
     }

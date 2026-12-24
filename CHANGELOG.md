@@ -16,6 +16,73 @@ and the project uses `versionCode = MAJOR * 10 + MINOR` (`3.9` → `39`).
   widget that was never configured shows a prompt and opens the picker. The
   HID keyboard opens its own activity directly, every other module opens
   through `MainActivity`'s `EXTRA_NAV_ROUTE` deep link.
+- **IR pack manifest + SHA-256 verification (#2).** The downloadable IR
+  pack is now described by a manifest, `app/src/main/res/raw/ir_pack_manifest.json`
+  (pack URL, version `v1`, expected SHA-256, size), which `IrPackStore`
+  consults on every download. After downloading, the pack's SHA-256 is
+  verified against the manifest before it is unpacked; on mismatch the
+  download is rejected with a clear error and never used, and the installed
+  pack's version is recorded in the `.installed` marker. Covered by
+  `IrPackStoreTest` (manifest parsing/validation, known-digest SHA-256,
+  accept/reject verification). Docs that still described the IR database
+  as bundled in the APK are corrected (README, `docs/ADD-A-MODULE.md`,
+  `docs/ENHANCED.md`, `docs/IMPROVEMENTS.md`, `docs/MODULE-ROADMAP.md`).
+- **Baseline profile + R8 rules for startup (#19).** `app/src/main/baseline-prof.txt`
+  is a hand-written startup profile covering the launch path only:
+  `DolphyApplication.onCreate` (plugin system init, `AppLocale`), `MainActivity`
+  (permissions, `DolphyRepository`, `UsbIrManager`, IR index warm-up), the
+  splash / consent / first-screen composition (`MainScreen`, `MainScaffold`,
+  the Bluetooth first screen, or the Functions screen when that is the saved
+  start destination) and the theme/backdrop code the first frame needs. The
+  libraries (Compose, Material 3, Navigation, Activity) ship their own
+  profiles in their AARs and AGP merges those, so this file lists app code
+  only — 14 `HSP` method rules whose signatures were verified against the
+  sources, plus class rules. `androidx.profileinstaller:profileinstaller:1.4.1`
+  is now a dependency so the profile is installed on first launch for
+  sideloaded APKs too (Google Play applies it itself); its startup
+  initializer runs automatically, no code change. `proguard-rules.pro` gained
+  an explicit keep for the installer and an audit note: the existing rules
+  already cover every reflection/serialization user (Room, kotlinx.serialization,
+  Chaquopy, Rhino, Ktor, Shizuku, plugin reflection over app classes,
+  material-icons classes loaded by name), and the broad `com.droid.dolphy.**`
+  keep stays because plugins reflect over app classes by name. Startup-time
+  improvement was not measured — there is no device benchmark in CI; the
+  deliverable is the profile plus the rules plus a green build.
+- **BLE scanner: OUI/company resolution (#11).** Every discovered BLE
+  device now shows its manufacturer next to it in the scanner list,
+  resolved offline from the first three octets of its MAC address
+  against the bundled `assets/oui/manufacturers.json` table (335
+  curated prefixes) via `OuiDatabase` — in the NRF scanner card (also
+  always shown in the expanded details), the Audio scanner rows, and
+  the WhisperPair scanner / paired / TWS lists. Unknown prefixes show
+  an explicit "Unknown" state (`oui_unknown`, EN/RU) instead of
+  hiding the row. The lookup is cached after the first asset read, so
+  a scan list resolves without any network. `OuiDatabaseTest` covers
+  the bundled table's shape and known vendors, the pure
+  prefix/lookup core, and the no-assets fallback.
+- **Wordlist packs in more languages (#10).** The brute-force password
+  dialog can now add bundled wordlist packs per language, from a picker
+  ("Add a language pack") that lists the packs not added yet:
+  Arabic (`common_ar.txt`, 223 entries), Spanish (`common_es.txt`, 235),
+  French (`common_fr.txt`, 199), Japanese (`common_ja.txt`, 212),
+  Russian (`common_ru.txt`, 202) and Chinese (`common_zh.txt`, 179) —
+  common passwords in each language (local words and names, keyboard
+  walks, and `123` / `2024` suffixed forms), declared in
+  `assets/wordlists/manifest.json` with localised titles. Added packs are
+  streamed from assets like imported lists, shown with a "Built-in" badge,
+  and restored on the next launch (previously only imported lists were
+  restored, so a bundled pack would have vanished).
+- **Cyrillic and CJK keyboard patterns in `WordlistGenerator`.** Two new
+  recipes walk the non-Latin keyboard rows the way `qwertyuiop` walks the
+  Latin ones: `keyboard_cyrillic` (the three ЙЦУКЕН rows, 56 candidates)
+  and `keyboard_cjk` (the four kana rows of the Japanese JIS keyboard, 92
+  candidates). The rows are written as `\u` escapes: they are layout data,
+  not user-visible text, and the i18n guard counts raw Cyrillic literals.
+  The generated pack grows from 420,000 to 500,000 candidates.
+- `WordlistPacksTest`: the manifest and every pack file are verified in
+  CI — pack ids and title keys, no duplicate or unusable lines, at least
+  50 usable (>= 8 char) entries per pack, and words in each pack's own
+  script.
 
 ## [3.9] — 2026-12-17
 

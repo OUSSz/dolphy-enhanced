@@ -98,6 +98,7 @@ import com.droid.dolphy.network.LanScannerScreen
 import com.droid.dolphy.network.LanToolsScreen
 import com.droid.dolphy.network.MyCamScreen
 import com.droid.dolphy.network.NetworkDiagnosticHubScreen
+import com.droid.dolphy.network.WifiScannerScreen
 import com.droid.dolphy.plugin.ai.AiModuleScreen
 import com.droid.dolphy.nfc.NfcViewModel
 import com.droid.dolphy.nfc.NfcViewModelFactory
@@ -381,6 +382,49 @@ fun DolphyTheme(
             content = content
         )
     }
+}
+
+/**
+ * Re-applies the [DolphyTheme] colour scheme with a per-section seed colour,
+ * so every screen of one section (IR, Bluetooth, NFC, ...) shares its own
+ * accent while the rest of the app keeps the global one.
+ *
+ * Only the colour scheme (plus the typography/motion the scheme needs) is
+ * re-provided. Density, fonts scale and the expressive locals still come
+ * from the outer [DolphyTheme], so nesting never double-applies uiScale.
+ * When adaptive colour is on, the section seed is ignored and the dynamic
+ * wallpaper scheme is used, exactly like the global theme.
+ */
+@Composable
+private fun SectionTheme(
+    accentColor: Color,
+    darkTheme: Boolean,
+    isAdaptiveColor: Boolean,
+    useFlipperFont: Boolean,
+    flipperFontScale: Float,
+    expressiveEnabled: Boolean,
+    content: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+
+    val sectionScheme = if (isAdaptiveColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else remember(accentColor, darkTheme) {
+        googleExpressiveColorScheme(accentColor, darkTheme)
+    }
+
+    val typography = if (expressiveEnabled) {
+        buildExpressiveTypography(useFlipperFont = useFlipperFont, fontScale = flipperFontScale)
+    } else {
+        buildAppTypography(useFlipperFont = useFlipperFont, fontScale = flipperFontScale)
+    }
+
+    MaterialExpressiveTheme(
+        colorScheme = sectionScheme,
+        typography = typography,
+        motionScheme = MotionScheme.expressive(),
+        content = content
+    )
 }
 
 private fun googleExpressiveColorScheme(seedColor: Color, darkTheme: Boolean): ColorScheme {
@@ -959,6 +1003,19 @@ fun MainScaffold(
     val navBackStackEntry by screenNavController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route.orEmpty()
+
+    // Per-section accent (item 15): the seed colour for the current section,
+    // resolved from the saved per-section overrides, falling back to the
+    // global accent when a section has no override.
+    val seedAccentColor by spamViewModel.accentColor.collectAsState()
+    val sectionAdaptiveColor by spamViewModel.isAdaptiveColor.collectAsState()
+    val sectionAccents by spamViewModel.sectionAccents.collectAsState()
+    val sectionFlipperFontEnabled by spamViewModel.flipperFontEnabled.collectAsState()
+    val sectionFlipperFontScale by spamViewModel.flipperFontScale.collectAsState()
+    val currentSection = themeSectionForRoute(currentRoute)
+    val sectionAccent = Color(
+        ThemePresets.resolveSectionAccent(currentSection, sectionAccents, seedAccentColor.toArgb())
+    )
     val visibleRoute = currentRoute.ifEmpty { "bluetooth" }
     val sectionTopBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val appStyleMode by spamViewModel.appStyleMode.collectAsState()
@@ -1015,6 +1072,17 @@ fun MainScaffold(
         LocalLiquidGlassContentBackdrop provides null,
         LocalSectionTopBarScrollBehavior provides null,
     ) {
+    // Per-section accent (item 15): everything inside the scaffold — the
+    // section screens, the section top bar and the bottom bar — is themed
+    // with the current section's accent colour.
+    SectionTheme(
+        accentColor = sectionAccent,
+        darkTheme = isDarkTheme,
+        isAdaptiveColor = sectionAdaptiveColor,
+        useFlipperFont = sectionFlipperFontEnabled,
+        flipperFontScale = sectionFlipperFontScale,
+        expressiveEnabled = expressiveEnabled,
+    ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1054,6 +1122,12 @@ fun MainScaffold(
             bottomHeightPx = if (performanceModeEnabled) 0f else bottomBlurHeight,
             blurRadius = 18f
         ) {
+        // Item 18: predictive back + shared-element transitions. The
+        // SharedTransitionLayout must wrap the NavHost whose destinations
+        // share elements (Functions grid <-> screens); the scope is handed
+        // to the grid cards and destinations through LocalSharedTransitionScope.
+        SharedTransitionLayout {
+            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
         NavHost(
             navController = screenNavController,
             startDestination = if (appStyleMode == 1) "other" else "bluetooth",
@@ -1083,72 +1157,74 @@ fun MainScaffold(
                 ) ?: if (expressiveEnabled) expressivePopExitTransition() else cornerPopExitTransition()
             }
         ) {
-            composable(
+            functionDestination(
                 "bluetooth"
             ) {
                 BluetoothContainerScreen(spamViewModel, screenNavController)
             }
-            composable(
+            functionDestination(
                 "settings"
             ) { SettingsScreen(spamViewModel, dolphyViewModel, screenNavController) }
-            composable(
+            functionDestination(
                 "other"
             ) { OtherScreen(screenNavController, spamViewModel) }
 
-            composable("bluetooth_whisperpair") {
+            functionDestination("bluetooth_whisperpair") {
                 com.droid.dolphy.bluetooth.whisperpair.WhisperPairBluetoothScreen(
                     navController = screenNavController
                 )
             }
-            composable("other/bluetooth_whisperpair") {
+            functionDestination("other/bluetooth_whisperpair") {
                 com.droid.dolphy.bluetooth.whisperpair.WhisperPairBluetoothScreen(
                     navController = screenNavController
                 )
             }
-            composable("other/bluetooth_jammer") {
+            functionDestination("other/bluetooth_jammer") {
                 val accent = MaterialTheme.colorScheme.primary
                 BluetoothJammerScanScreen(
                     onBack = { screenNavController.popBackStack() },
                     accentColor = accent
                 )
             }
-            composable("ble_spam_screen") {
+            functionDestination("ble_spam_screen") {
                 BleSpamFullScreen(
                     viewModel = spamViewModel,
                     navController = screenNavController,
                     onBack = { screenNavController.popBackStack() }
                 )
             }
-            composable("bond_spam_screen") {
+            functionDestination("bond_spam_screen") {
                 BondSpamScreen(
                     viewModel = spamViewModel,
                     onBack = { screenNavController.popBackStack() }
                 )
             }
-            composable("customize_animations") {
+            functionDestination("customize_animations") {
                 CustomizeAnimationsScreen(onBack = { screenNavController.popBackStack() })
             }
 
-            composable("network_diagnostic_hub") { NetworkDiagnosticHubScreen(screenNavController) }
-            composable("other/network_diagnostic_hub") { NetworkDiagnosticHubScreen(screenNavController) }
-            composable("lan_scanner") { LanToolsScreen(screenNavController) }
-            composable("other/lan_scanner") { LanToolsScreen(screenNavController) }
-            composable("lan_scanner_run") { LanScannerScreen(screenNavController) }
-            composable("other/lan_scanner_run") { LanScannerScreen(screenNavController) }
-            composable("lan_camera_scan") { CameraNetworkScanScreen(screenNavController) }
-            composable("other/lan_camera_scan") { CameraNetworkScanScreen(screenNavController) }
-            composable("lan_camera_results") { CameraNetworkResultsScreen(screenNavController) }
-            composable("other/lan_camera_results") { CameraNetworkResultsScreen(screenNavController) }
-            composable("my_cam") { MyCamScreen(screenNavController) }
-            composable("other/my_cam") { MyCamScreen(screenNavController) }
-            composable("wifi_print") { WifiPrintScreen(screenNavController) }
-            composable("other/wifi_print") { WifiPrintScreen(screenNavController) }
-            composable("smarttv_cast") { SmartTvCastScreen(screenNavController) }
-            composable("other/smarttv_cast") { SmartTvCastScreen(screenNavController) }
+            functionDestination("network_diagnostic_hub") { NetworkDiagnosticHubScreen(screenNavController) }
+            functionDestination("other/network_diagnostic_hub") { NetworkDiagnosticHubScreen(screenNavController) }
+            functionDestination("wifi_scanner") { WifiScannerScreen(screenNavController) }
+            functionDestination("other/wifi_scanner") { WifiScannerScreen(screenNavController) }
+            functionDestination("lan_scanner") { LanToolsScreen(screenNavController) }
+            functionDestination("other/lan_scanner") { LanToolsScreen(screenNavController) }
+            functionDestination("lan_scanner_run") { LanScannerScreen(screenNavController) }
+            functionDestination("other/lan_scanner_run") { LanScannerScreen(screenNavController) }
+            functionDestination("lan_camera_scan") { CameraNetworkScanScreen(screenNavController) }
+            functionDestination("other/lan_camera_scan") { CameraNetworkScanScreen(screenNavController) }
+            functionDestination("lan_camera_results") { CameraNetworkResultsScreen(screenNavController) }
+            functionDestination("other/lan_camera_results") { CameraNetworkResultsScreen(screenNavController) }
+            functionDestination("my_cam") { MyCamScreen(screenNavController) }
+            functionDestination("other/my_cam") { MyCamScreen(screenNavController) }
+            functionDestination("wifi_print") { WifiPrintScreen(screenNavController) }
+            functionDestination("other/wifi_print") { WifiPrintScreen(screenNavController) }
+            functionDestination("smarttv_cast") { SmartTvCastScreen(screenNavController) }
+            functionDestination("other/smarttv_cast") { SmartTvCastScreen(screenNavController) }
 
-            composable("ble_section/{section}") { backStackEntry ->
-                val sectionRoute = backStackEntry.arguments?.getString("section") ?: return@composable
-                val section = bleSectionFromRoute(sectionRoute) ?: return@composable
+            functionDestination("ble_section/{section}") { backStackEntry ->
+                val sectionRoute = backStackEntry.arguments?.getString("section") ?: return@functionDestination
+                val section = bleSectionFromRoute(sectionRoute) ?: return@functionDestination
                 BleSectionScreen(
                     section = section,
                     onBack = {
@@ -1158,162 +1234,162 @@ fun MainScaffold(
                     }
                 )
             }
-            composable("nfc_tools") { NfcToolsScreen(screenNavController) }
-            composable("other/nfc_tools") { NfcToolsScreen(screenNavController) }
-            composable("other/card_database") { CardCatalogScreen(screenNavController) }
-            composable("other/ai_module") { AiModuleScreen(screenNavController) }
-            composable("nfc_erase") { NfcEraseScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_erase") { NfcEraseScreen(screenNavController, nfcViewModel) }
-            composable("nfc_write_menu") { NfcWriteMenuScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_write_menu") { NfcWriteMenuScreen(screenNavController, nfcViewModel) }
-            composable("nfc_write_contact") { NfcWriteContactScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_write_contact") { NfcWriteContactScreen(screenNavController, nfcViewModel) }
-            composable("nfc_write_wait") { NfcWriteWaitScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_write_wait") { NfcWriteWaitScreen(screenNavController, nfcViewModel) }
-            composable(
+            functionDestination("nfc_tools") { NfcToolsScreen(screenNavController) }
+            functionDestination("other/nfc_tools") { NfcToolsScreen(screenNavController) }
+            functionDestination("other/card_database") { CardCatalogScreen(screenNavController) }
+            functionDestination("other/ai_module") { AiModuleScreen(screenNavController) }
+            functionDestination("nfc_erase") { NfcEraseScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_erase") { NfcEraseScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_write_menu") { NfcWriteMenuScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_write_menu") { NfcWriteMenuScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_write_contact") { NfcWriteContactScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_write_contact") { NfcWriteContactScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_write_wait") { NfcWriteWaitScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_write_wait") { NfcWriteWaitScreen(screenNavController, nfcViewModel) }
+            functionDestination(
                 route = "nfc_write_form/{kind}",
                 arguments = listOf(navArgument("kind") { type = NavType.StringType }),
             ) { backStackEntry ->
-                val kind = backStackEntry.arguments?.getString("kind") ?: return@composable
+                val kind = backStackEntry.arguments?.getString("kind") ?: return@functionDestination
                 NfcWriteFormScreen(kind, screenNavController, nfcViewModel)
             }
-            composable(
+            functionDestination(
                 route = "other/nfc_write_form/{kind}",
                 arguments = listOf(navArgument("kind") { type = NavType.StringType }),
             ) { backStackEntry ->
-                val kind = backStackEntry.arguments?.getString("kind") ?: return@composable
+                val kind = backStackEntry.arguments?.getString("kind") ?: return@functionDestination
                 NfcWriteFormScreen(kind, screenNavController, nfcViewModel)
             }
-            composable("nfc_wait") { NfcWaitScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_wait") { NfcWaitScreen(screenNavController, nfcViewModel) }
-            composable("nfc_history") { NfcHistoryScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_history") { NfcHistoryScreen(screenNavController, nfcViewModel) }
-            composable("nfc_emulator_list") { NfcTagEmulationListScreen(screenNavController) }
-            composable("other/nfc_emulator_list") { NfcTagEmulationListScreen(screenNavController) }
-            composable("nfc_emulator_run/{id}") { backStackEntry ->
-                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@composable
+            functionDestination("nfc_wait") { NfcWaitScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_wait") { NfcWaitScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_history") { NfcHistoryScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_history") { NfcHistoryScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_emulator_list") { NfcTagEmulationListScreen(screenNavController) }
+            functionDestination("other/nfc_emulator_list") { NfcTagEmulationListScreen(screenNavController) }
+            functionDestination("nfc_emulator_run/{id}") { backStackEntry ->
+                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@functionDestination
                 NfcTagEmulationRunScreen(screenNavController, id)
             }
-            composable("other/nfc_emulator_run/{id}") { backStackEntry ->
-                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@composable
+            functionDestination("other/nfc_emulator_run/{id}") { backStackEntry ->
+                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@functionDestination
                 NfcTagEmulationRunScreen(screenNavController, id)
             }
-            composable("nfc_result/{id}") { backStackEntry ->
-                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@composable
+            functionDestination("nfc_result/{id}") { backStackEntry ->
+                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@functionDestination
                 NfcResultScreen(screenNavController, nfcViewModel, id)
             }
-            composable("other/nfc_result/{id}") { backStackEntry ->
-                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@composable
+            functionDestination("other/nfc_result/{id}") { backStackEntry ->
+                val id = backStackEntry.arguments?.getString("id")?.toLongOrNull() ?: return@functionDestination
                 NfcResultScreen(screenNavController, nfcViewModel, id)
             }
-            composable("nfc_master_key") { NfcMasterKeyScreen(screenNavController, nfcViewModel) }
-            composable("other/nfc_master_key") { NfcMasterKeyScreen(screenNavController, nfcViewModel) }
-            composable("nfc_audio_spoofer") {
+            functionDestination("nfc_master_key") { NfcMasterKeyScreen(screenNavController, nfcViewModel) }
+            functionDestination("other/nfc_master_key") { NfcMasterKeyScreen(screenNavController, nfcViewModel) }
+            functionDestination("nfc_audio_spoofer") {
                 val accentColor = MaterialTheme.colorScheme.primary
                 NfcAudioSpooferScreen(screenNavController, accentColor = accentColor)
             }
-            composable("other/nfc_audio_spoofer") {
+            functionDestination("other/nfc_audio_spoofer") {
                 val accentColor = MaterialTheme.colorScheme.primary
                 NfcAudioSpooferScreen(screenNavController, accentColor = accentColor)
             }
-            composable("nfc_trolls") {
+            functionDestination("nfc_trolls") {
                 com.droid.dolphy.nfc.ui.NfcTrollsScreen(screenNavController)
             }
-            composable("other/nfc_trolls") {
+            functionDestination("other/nfc_trolls") {
                 com.droid.dolphy.nfc.ui.NfcTrollsScreen(screenNavController)
             }
 
-            composable("other/dolphy_chat") {
+            functionDestination("other/dolphy_chat") {
                 com.droid.dolphy.chat.GlobalChatScreen(screenNavController)
             }
-            composable("other/dolphy_chat_main/{userName}") { backStackEntry ->
-                val userName = backStackEntry.arguments?.getString("userName") ?: return@composable
+            functionDestination("other/dolphy_chat_main/{userName}") { backStackEntry ->
+                val userName = backStackEntry.arguments?.getString("userName") ?: return@functionDestination
                 com.droid.dolphy.chat.DolphyChatMainScreen(userName, screenNavController)
             }
-            composable("other/dolphy_chat_global") {
+            functionDestination("other/dolphy_chat_global") {
                 com.droid.dolphy.chat.GlobalChatScreen(screenNavController)
             }
-            composable("other/dolphy_chat_conversation/{userId}/{userName}") { backStackEntry ->
-                val userId = backStackEntry.arguments?.getString("userId") ?: return@composable
-                val userName = backStackEntry.arguments?.getString("userName") ?: return@composable
+            functionDestination("other/dolphy_chat_conversation/{userId}/{userName}") { backStackEntry ->
+                val userId = backStackEntry.arguments?.getString("userId") ?: return@functionDestination
+                val userName = backStackEntry.arguments?.getString("userName") ?: return@functionDestination
                 com.droid.dolphy.chat.DolphyChatConversationScreen(userId, userName, screenNavController)
             }
 
-            composable("ir_tv_home") { IRTvHome(screenNavController) }
-            composable("other/ir_tv_home") { IRTvHome(screenNavController) }
-            composable("ir_flipper_home") { IRFlipperHome(screenNavController) }
-            composable("other/ir_flipper_home") { IRFlipperHome(screenNavController) }
-            composable("ir_favorites") { IrFavoritesScreen(screenNavController) }
-            composable("other/ir_favorites") { IrFavoritesScreen(screenNavController) }
-            composable("user_ir_remotes") { UserIrRemotesScreen(screenNavController) }
-            composable("other/user_ir_remotes") { UserIrRemotesScreen(screenNavController) }
-            composable("user_ir_remote/{remoteId}") { backStackEntry ->
+            functionDestination("ir_tv_home") { IRTvHome(screenNavController) }
+            functionDestination("other/ir_tv_home") { IRTvHome(screenNavController) }
+            functionDestination("ir_flipper_home") { IRFlipperHome(screenNavController) }
+            functionDestination("other/ir_flipper_home") { IRFlipperHome(screenNavController) }
+            functionDestination("ir_favorites") { IrFavoritesScreen(screenNavController) }
+            functionDestination("other/ir_favorites") { IrFavoritesScreen(screenNavController) }
+            functionDestination("user_ir_remotes") { UserIrRemotesScreen(screenNavController) }
+            functionDestination("other/user_ir_remotes") { UserIrRemotesScreen(screenNavController) }
+            functionDestination("user_ir_remote/{remoteId}") { backStackEntry ->
                 val remoteId = backStackEntry.arguments?.getString("remoteId") ?: ""
                 UserIrRemoteScreen(screenNavController, remoteId)
             }
-            composable("other/user_ir_remote/{remoteId}") { backStackEntry ->
+            functionDestination("other/user_ir_remote/{remoteId}") { backStackEntry ->
                 val remoteId = backStackEntry.arguments?.getString("remoteId") ?: ""
                 UserIrRemoteScreen(screenNavController, remoteId)
             }
-            composable("ir_storm") { IRStormScreen(screenNavController) }
-            composable("other/ir_storm") { IRStormScreen(screenNavController) }
-            composable("ir_jammer") { IRJammerScreen(screenNavController) }
-            composable("other/ir_jammer") { IRJammerScreen(screenNavController) }
-            composable("universal_remotes_home") { UniversalRemotesHomeScreen(screenNavController) }
-            composable("other/universal_remotes_home") { UniversalRemotesHomeScreen(screenNavController) }
-            composable("universal_remote/{categoryId}") { backStackEntry ->
+            functionDestination("ir_storm") { IRStormScreen(screenNavController) }
+            functionDestination("other/ir_storm") { IRStormScreen(screenNavController) }
+            functionDestination("ir_jammer") { IRJammerScreen(screenNavController) }
+            functionDestination("other/ir_jammer") { IRJammerScreen(screenNavController) }
+            functionDestination("universal_remotes_home") { UniversalRemotesHomeScreen(screenNavController) }
+            functionDestination("other/universal_remotes_home") { UniversalRemotesHomeScreen(screenNavController) }
+            functionDestination("universal_remote/{categoryId}") { backStackEntry ->
                 val categoryId = backStackEntry.arguments?.getString("categoryId") ?: ""
                 UniversalRemoteCategoryScreen(screenNavController, categoryId)
             }
-            composable("other/universal_remote/{categoryId}") { backStackEntry ->
+            functionDestination("other/universal_remote/{categoryId}") { backStackEntry ->
                 val categoryId = backStackEntry.arguments?.getString("categoryId") ?: ""
                 UniversalRemoteCategoryScreen(screenNavController, categoryId)
             }
 
-            composable("tv_brand/{brandEnc}") { backStackEntry ->
+            functionDestination("tv_brand/{brandEnc}") { backStackEntry ->
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 TVBrandScreen(screenNavController, brand)
             }
-            composable("other/tv_brand/{brandEnc}") { backStackEntry ->
+            functionDestination("other/tv_brand/{brandEnc}") { backStackEntry ->
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 TVBrandScreen(screenNavController, brand)
             }
-            composable("tv_remote/{brandEnc}/{remoteEnc}") { backStackEntry ->
+            functionDestination("tv_remote/{brandEnc}/{remoteEnc}") { backStackEntry ->
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 val remote = backStackEntry.arguments?.getString("remoteEnc") ?: ""
                 TVRemoteScreen(screenNavController, brand, remote)
             }
-            composable("other/tv_remote/{brandEnc}/{remoteEnc}") { backStackEntry ->
+            functionDestination("other/tv_remote/{brandEnc}/{remoteEnc}") { backStackEntry ->
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 val remote = backStackEntry.arguments?.getString("remoteEnc") ?: ""
                 TVRemoteScreen(screenNavController, brand, remote)
             }
 
-            composable("flipper_cat/{catEnc}") { backStackEntry ->
+            functionDestination("flipper_cat/{catEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 FlipperCategoryScreen(screenNavController, cat)
             }
-            composable("other/flipper_cat/{catEnc}") { backStackEntry ->
+            functionDestination("other/flipper_cat/{catEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 FlipperCategoryScreen(screenNavController, cat)
             }
-            composable("flipper_brand/{catEnc}/{brandEnc}") { backStackEntry ->
+            functionDestination("flipper_brand/{catEnc}/{brandEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 FlipperBrandScreen(screenNavController, cat, brand)
             }
-            composable("other/flipper_brand/{catEnc}/{brandEnc}") { backStackEntry ->
+            functionDestination("other/flipper_brand/{catEnc}/{brandEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 FlipperBrandScreen(screenNavController, cat, brand)
             }
-            composable("flipper_remote/{catEnc}/{brandEnc}/{remoteEnc}") { backStackEntry ->
+            functionDestination("flipper_remote/{catEnc}/{brandEnc}/{remoteEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 val remote = backStackEntry.arguments?.getString("remoteEnc") ?: ""
                 FlipperRemoteScreen(screenNavController, cat, brand, remote)
             }
-            composable("other/flipper_remote/{catEnc}/{brandEnc}/{remoteEnc}") { backStackEntry ->
+            functionDestination("other/flipper_remote/{catEnc}/{brandEnc}/{remoteEnc}") { backStackEntry ->
                 val cat = backStackEntry.arguments?.getString("catEnc") ?: ""
                 val brand = backStackEntry.arguments?.getString("brandEnc") ?: ""
                 val remote = backStackEntry.arguments?.getString("remoteEnc") ?: ""
@@ -1321,36 +1397,38 @@ fun MainScaffold(
             }
 
 
-            composable("qr_tools") { QrToolsScreen(screenNavController) }
-            composable("other/qr_tools") { QrToolsScreen(screenNavController) }
-            composable("qr_generator_main") { QrGeneratorMainScreen(screenNavController) }
-            composable("other/qr_generator_main") { QrGeneratorMainScreen(screenNavController) }
-            composable("qr_audio_spoofer") { QrAudioSpooferScreen(screenNavController) }
-            composable("other/qr_audio_spoofer") { QrAudioSpooferScreen(screenNavController) }
-            composable("qr_detail/{qrId}") { backStackEntry ->
+            functionDestination("qr_tools") { QrToolsScreen(screenNavController) }
+            functionDestination("other/qr_tools") { QrToolsScreen(screenNavController) }
+            functionDestination("qr_generator_main") { QrGeneratorMainScreen(screenNavController) }
+            functionDestination("other/qr_generator_main") { QrGeneratorMainScreen(screenNavController) }
+            functionDestination("qr_batch") { QrBatchScreen(screenNavController) }
+            functionDestination("other/qr_batch") { QrBatchScreen(screenNavController) }
+            functionDestination("qr_audio_spoofer") { QrAudioSpooferScreen(screenNavController) }
+            functionDestination("other/qr_audio_spoofer") { QrAudioSpooferScreen(screenNavController) }
+            functionDestination("qr_detail/{qrId}") { backStackEntry ->
                 val qrId = backStackEntry.arguments?.getString("qrId") ?: ""
                 QrDetailScreen(qrId, screenNavController)
             }
-            composable("other/qr_detail/{qrId}") { backStackEntry ->
+            functionDestination("other/qr_detail/{qrId}") { backStackEntry ->
                 val qrId = backStackEntry.arguments?.getString("qrId") ?: ""
                 QrDetailScreen(qrId, screenNavController)
             }
-            composable("audio_scanner") { AudioScannerScreen(screenNavController) }
-            composable("other/audio_scanner") { AudioScannerScreen(screenNavController) }
-            composable("other/scooter_hack") {
+            functionDestination("audio_scanner") { AudioScannerScreen(screenNavController) }
+            functionDestination("other/audio_scanner") { AudioScannerScreen(screenNavController) }
+            functionDestination("other/scooter_hack") {
                 com.droid.dolphy.scooter.ScooterHackScreen(screenNavController)
             }
-            composable("nrf_scanner") {
+            functionDestination("nrf_scanner") {
                 val context = LocalContext.current
                 com.droid.dolphy.nrf.NrfScannerScreen(context, screenNavController)
             }
-            composable("other/nrf_scanner") {
+            functionDestination("other/nrf_scanner") {
                 val context = LocalContext.current
                 com.droid.dolphy.nrf.NrfScannerScreen(context, screenNavController)
             }
-            composable("bt_audio_stress_scan") { BtAudioStressScanScreen(screenNavController) }
-            composable("other/bt_audio_stress_scan") { BtAudioStressScanScreen(screenNavController) }
-            composable(
+            functionDestination("bt_audio_stress_scan") { BtAudioStressScanScreen(screenNavController) }
+            functionDestination("other/bt_audio_stress_scan") { BtAudioStressScanScreen(screenNavController) }
+            functionDestination(
                 "bt_audio_stress_run/{name}/{address}/{rssi}",
                 arguments = listOf(
                     navArgument("name") { type = NavType.StringType },
@@ -1365,7 +1443,7 @@ fun MainScaffold(
                     initialRssi = backStackEntry.arguments?.getInt("rssi") ?: 0
                 )
             }
-            composable(
+            functionDestination(
                 "other/bt_audio_stress_run/{name}/{address}/{rssi}",
                 arguments = listOf(
                     navArgument("name") { type = NavType.StringType },
@@ -1381,7 +1459,7 @@ fun MainScaffold(
                 )
             }
 
-            composable(
+            functionDestination(
                 route = "plugin/{pluginId}/{screenId}",
                 arguments = listOf(
                     navArgument("pluginId") { type = NavType.StringType },
@@ -1397,28 +1475,30 @@ fun MainScaffold(
                 )
             }
 
-            composable("plugin_manager") {
+            functionDestination("plugin_manager") {
                 PluginManagerScreen(navController = screenNavController)
             }
 
-            composable("plugin_security") {
+            functionDestination("plugin_security") {
                 com.droid.dolphy.plugin.ui.PluginSecurityScreen(navController = screenNavController)
             }
 
-            composable("plugin_about") {
+            functionDestination("plugin_about") {
                 PluginAboutScreen(navController = screenNavController)
             }
 
-            composable("plugin_install_helper") {
+            functionDestination("plugin_install_helper") {
                 PluginManagerScreen(navController = screenNavController)
             }
-            composable("plugin_file_preview") {
+            functionDestination("plugin_file_preview") {
                 val pluginPreviewUri = screenNavController.previousBackStackEntry
                     ?.savedStateHandle
                     ?.get<String>("plugin_preview_uri")
                 PluginPreviewScreen(pluginPreviewUri) {
                     screenNavController.popBackStack()
                 }
+            }
+        }
             }
         }
         }
@@ -1465,6 +1545,7 @@ fun MainScaffold(
                 }
             )
         }
+    }
     }
     }
 }
@@ -1774,6 +1855,7 @@ private val OTHER_ROUTE_PREFIXES = setOf(
     "bt_audio_stress_scan",
     "bt_audio_stress_run",
     "network_diagnostic_hub",
+    "wifi_scanner",
     "bluetooth_whisperpair",
     "qr_tools",
     "qr_audio_spoofer",
@@ -2674,7 +2756,7 @@ fun BleSpamScreen(viewModel: SpamViewModel, onSectionClick: (BleSection) -> Unit
                     modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(stringResource(R.string.ble_label_spam_interval), color = TextSecondary)
+                    Text(stringResource(R.string.ble_label_spam_interval), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val haptic = LocalHapticFeedback.current
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -4301,18 +4383,56 @@ fun BleSectionScreen(section: BleSection, onBack: () -> Unit) {
     }
 }
 
+/** Which colour the RGB picker in [AccentColorScreen] edits: the global accent or one section's accent. */
+private sealed interface ThemeColorTarget {
+    data object Global : ThemeColorTarget
+    data class Section(val section: ThemeSection) : ThemeColorTarget
+}
+
+private fun themeSectionLabelRes(section: ThemeSection): Int = when (section) {
+    ThemeSection.BLUETOOTH -> R.string.theme_section_bluetooth
+    ThemeSection.INFRARED -> R.string.theme_section_infrared
+    ThemeSection.NFC -> R.string.theme_section_nfc
+    ThemeSection.NETWORK -> R.string.theme_section_network
+    ThemeSection.OTHER -> R.string.theme_section_other
+    ThemeSection.PLUGINS -> R.string.theme_section_plugins
+}
+
+private fun shareThemePreset(context: Context, viewModel: SpamViewModel, preset: ThemePreset) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, viewModel.exportThemePreset(preset))
+    }
+    context.startActivity(
+        Intent.createChooser(intent, context.getString(R.string.theme_preset_export))
+    )
+}
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
     val accentColor = MaterialTheme.colorScheme.primary
     val selectedAccentColor by viewModel.accentColor.collectAsState()
     val isAdaptive by viewModel.isAdaptiveColor.collectAsState()
+    val sectionAccents by viewModel.sectionAccents.collectAsState()
+    val themePresets by viewModel.themePresets.collectAsState()
+    val activeThemePresetId by viewModel.activeThemePresetId.collectAsState()
     val context = LocalContext.current
 
-    var showRgbDialog by remember { mutableStateOf(false) }
-    var customR by remember(selectedAccentColor) { mutableStateOf((selectedAccentColor.red * 255).toInt().coerceIn(0, 255)) }
-    var customG by remember(selectedAccentColor) { mutableStateOf((selectedAccentColor.green * 255).toInt().coerceIn(0, 255)) }
-    var customB by remember(selectedAccentColor) { mutableStateOf((selectedAccentColor.blue * 255).toInt().coerceIn(0, 255)) }
+    // The RGB picker edits either the global accent or one section's accent (item 15).
+    var rgbTarget by remember { mutableStateOf<ThemeColorTarget?>(null) }
+    val rgbBaseColor = when (val target = rgbTarget) {
+        is ThemeColorTarget.Section -> sectionAccents[target.section.key]?.let { Color(it) }
+            ?: selectedAccentColor
+        else -> selectedAccentColor
+    }
+    var customR by remember(rgbTarget) { mutableStateOf((rgbBaseColor.red * 255).toInt().coerceIn(0, 255)) }
+    var customG by remember(rgbTarget) { mutableStateOf((rgbBaseColor.green * 255).toInt().coerceIn(0, 255)) }
+    var customB by remember(rgbTarget) { mutableStateOf((rgbBaseColor.blue * 255).toInt().coerceIn(0, 255)) }
+
+    var showSavePresetDialog by remember { mutableStateOf(false) }
+    var showImportPresetDialog by remember { mutableStateOf(false) }
+    var presetToDelete by remember { mutableStateOf<ThemePreset?>(null) }
 
     data class Theme(val name: String, val accent: Color, val gradientColors: List<Color>, val isAdaptive: Boolean = false)
     val baseThemes = listOf(
@@ -4362,7 +4482,7 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                     DolphyIconButton(
                         onClick = {
                             vibrate(context)
-                            showRgbDialog = true
+                            rgbTarget = ThemeColorTarget.Global
                         },
                         modifier = Modifier.align(Alignment.CenterEnd)
                     ) {
@@ -4414,7 +4534,7 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                             Text(
                                 text = theme.name,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = TextWhite
+                                color = MaterialTheme.colorScheme.onSurface
                             )
 
                             Box(
@@ -4441,7 +4561,7 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                     AccentButton(
                         onClick = {
                             vibrate(context)
-                            showRgbDialog = true
+                            rgbTarget = ThemeColorTarget.Global
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -4461,11 +4581,11 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = if (isCustomSelected) selectedAccentColor else TextWhite)
+                                Icon(Icons.Default.Add, contentDescription = null, tint = if (isCustomSelected) lightSafeColor(selectedAccentColor) else MaterialTheme.colorScheme.onSurface)
                                 Text(
                                     text = stringResource(R.string.settings_custom_color),
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = TextWhite
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
 
@@ -4483,16 +4603,251 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                     }
                 }
             }
+
+            // -- Per-section accents (item 15): one accent colour per app section. --
+            item {
+                Text(
+                    text = stringResource(R.string.theme_section_accents_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
+            if (isAdaptive) {
+                item {
+                    Text(
+                        text = stringResource(R.string.theme_section_accents_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(ThemeSection.values().size) { index ->
+                val section = ThemeSection.values()[index]
+                val overrideArgb = sectionAccents[section.key]
+                val effectiveColor = overrideArgb?.let { Color(it) } ?: selectedAccentColor
+                MaterialCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    accentColor = effectiveColor,
+                    cornerRadius = 12.dp
+                ) {
+                    AccentButton(
+                        onClick = {
+                            vibrate(context)
+                            rgbTarget = ThemeColorTarget.Section(section)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(themeSectionLabelRes(section)),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = if (overrideArgb != null) {
+                                        String.format("#%06X", 0xFFFFFF and overrideArgb)
+                                    } else {
+                                        stringResource(R.string.theme_section_global)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .background(effectiveColor, CircleShape)
+                                        .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (sectionAccents.isNotEmpty()) {
+                item {
+                    DolphyTextButton(
+                        onClick = {
+                            vibrate(context)
+                            viewModel.resetSectionAccents()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.theme_section_reset))
+                    }
+                }
+            }
+
+            // -- Theme presets (item 15): built-ins plus saved custom themes. --
+            item {
+                Text(
+                    text = stringResource(R.string.theme_presets_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
+            items(themePresets.size) { index ->
+                val preset = themePresets[index]
+                val isActive = preset.id == activeThemePresetId
+                val presetGlobal = Color(preset.globalAccentArgb)
+                MaterialCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    accentColor = presetGlobal,
+                    cornerRadius = 12.dp,
+                    contentPadding = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AccentButton(
+                            onClick = {
+                                vibrate(context)
+                                viewModel.applyThemePreset(preset)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(64.dp)
+                                .border(
+                                    if (isActive) 3.dp else 0.dp,
+                                    if (isActive) presetGlobal else Color.Transparent,
+                                    RoundedCornerShape(12.dp)
+                                ),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = preset.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (isActive) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isLightTheme()) lightSafeColor(presetGlobal) else presetGlobal.copy(alpha = 0.25f)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.theme_preset_active),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = TextWhite,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .background(presetGlobal, CircleShape)
+                                            .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+                                    )
+                                    for (section in ThemeSection.values()) {
+                                        val argb = preset.sectionAccents[section.key] ?: continue
+                                        Box(
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .background(Color(argb), CircleShape)
+                                                .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        DolphyIconButton(
+                            onClick = {
+                                vibrate(context)
+                                shareThemePreset(context, viewModel, preset)
+                            }
+                        ) {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = stringResource(R.string.theme_preset_export),
+                                tint = accentColor
+                            )
+                        }
+                        if (!preset.builtIn) {
+                            DolphyIconButton(
+                                onClick = { presetToDelete = preset }
+                            ) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.theme_preset_delete),
+                                    tint = accentColor
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    DolphyButton(
+                        onClick = {
+                            vibrate(context)
+                            showSavePresetDialog = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.theme_preset_save))
+                    }
+                    DolphyButton(
+                        onClick = {
+                            vibrate(context)
+                            showImportPresetDialog = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.theme_preset_import))
+                    }
+                }
+            }
         }
         }
     }
 
-    if (showRgbDialog) {
+    if (rgbTarget != null) {
         AlertDialog(
-            onDismissRequest = { showRgbDialog = false },
+            onDismissRequest = { rgbTarget = null },
             title = {
                 Text(
-                    text = stringResource(R.string.settings_custom_color),
+                    text = when (val target = rgbTarget) {
+                        is ThemeColorTarget.Section -> stringResource(themeSectionLabelRes(target.section))
+                        else -> stringResource(R.string.settings_custom_color)
+                    },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -4528,40 +4883,40 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Red", color = Color(0xFFFF5252), fontWeight = FontWeight.SemiBold)
+                            Text("Red", color = lightSafeColor(Color(0xFFFF5252)), fontWeight = FontWeight.SemiBold)
                             Text("$customR", fontWeight = FontWeight.Bold)
                         }
                         DolphySlider(
                             value = customR.toFloat(),
                             onValueChange = { customR = it.toInt().coerceIn(0, 255) },
                             valueRange = 0f..255f,
-                            colors = SliderDefaults.colors(thumbColor = Color(0xFFFF5252), activeTrackColor = Color(0xFFFF5252))
+                            colors = SliderDefaults.colors(thumbColor = lightSafeColor(Color(0xFFFF5252)), activeTrackColor = lightSafeColor(Color(0xFFFF5252)))
                         )
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Green", color = Color(0xFF69F0AE), fontWeight = FontWeight.SemiBold)
+                            Text("Green", color = lightSafeColor(Color(0xFF69F0AE)), fontWeight = FontWeight.SemiBold)
                             Text("$customG", fontWeight = FontWeight.Bold)
                         }
                         DolphySlider(
                             value = customG.toFloat(),
                             onValueChange = { customG = it.toInt().coerceIn(0, 255) },
                             valueRange = 0f..255f,
-                            colors = SliderDefaults.colors(thumbColor = Color(0xFF69F0AE), activeTrackColor = Color(0xFF69F0AE))
+                            colors = SliderDefaults.colors(thumbColor = lightSafeColor(Color(0xFF69F0AE)), activeTrackColor = lightSafeColor(Color(0xFF69F0AE)))
                         )
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Blue", color = Color(0xFF448AFF), fontWeight = FontWeight.SemiBold)
+                            Text("Blue", color = lightSafeColor(Color(0xFF448AFF)), fontWeight = FontWeight.SemiBold)
                             Text("$customB", fontWeight = FontWeight.Bold)
                         }
                         DolphySlider(
                             value = customB.toFloat(),
                             onValueChange = { customB = it.toInt().coerceIn(0, 255) },
                             valueRange = 0f..255f,
-                            colors = SliderDefaults.colors(thumbColor = Color(0xFF448AFF), activeTrackColor = Color(0xFF448AFF))
+                            colors = SliderDefaults.colors(thumbColor = lightSafeColor(Color(0xFF448AFF)), activeTrackColor = lightSafeColor(Color(0xFF448AFF)))
                         )
                     }
                 }
@@ -4570,16 +4925,177 @@ fun AccentColorScreen(viewModel: SpamViewModel, onNavigateBack: () -> Unit) {
                 DolphyButton(
                     onClick = {
                         vibrate(context)
-                        viewModel.setAdaptiveColor(false)
-                        viewModel.setAccentColor(Color(customR, customG, customB))
-                        showRgbDialog = false
+                        val picked = Color(customR, customG, customB)
+                        when (val target = rgbTarget) {
+                            is ThemeColorTarget.Section -> viewModel.setSectionAccent(target.section, picked)
+                            else -> {
+                                viewModel.setAdaptiveColor(false)
+                                viewModel.setAccentColor(picked)
+                            }
+                        }
+                        rgbTarget = null
                     }
                 ) {
                     Text(stringResource(R.string.color_picker_select))
                 }
             },
             dismissButton = {
-                DolphyTextButton(onClick = { showRgbDialog = false }) {
+                DolphyTextButton(onClick = { rgbTarget = null }) {
+                    Text(stringResource(R.string.btn_cancel))
+                }
+            }
+        )
+    }
+
+    if (showSavePresetDialog) {
+        var presetName by remember { mutableStateOf("") }
+        var nameError by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { showSavePresetDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.theme_preset_save),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = presetName,
+                        onValueChange = { presetName = it; nameError = false },
+                        label = { Text(stringResource(R.string.theme_preset_name)) },
+                        singleLine = true,
+                        isError = nameError,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (nameError) {
+                        Text(
+                            text = stringResource(R.string.theme_preset_name_empty),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                DolphyButton(
+                    onClick = {
+                        if (viewModel.saveThemePreset(presetName) == null) {
+                            nameError = true
+                        } else {
+                            vibrate(context)
+                            showSavePresetDialog = false
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.color_picker_select))
+                }
+            },
+            dismissButton = {
+                DolphyTextButton(onClick = { showSavePresetDialog = false }) {
+                    Text(stringResource(R.string.btn_cancel))
+                }
+            }
+        )
+    }
+
+    if (showImportPresetDialog) {
+        var pastedJson by remember { mutableStateOf("") }
+        var importError by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { showImportPresetDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.theme_preset_import),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = pastedJson,
+                        onValueChange = { pastedJson = it; importError = false },
+                        label = { Text(stringResource(R.string.theme_preset_import_hint)) },
+                        minLines = 3,
+                        maxLines = 6,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (importError) {
+                        Text(
+                            text = stringResource(R.string.theme_preset_import_invalid),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    DolphyTextButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            val clipText = clipboard?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                            if (clipText.isNotBlank()) {
+                                pastedJson = clipText
+                                importError = false
+                            }
+                        }
+                    ) {
+                        Text(stringResource(R.string.theme_preset_import_paste))
+                    }
+                }
+            },
+            confirmButton = {
+                DolphyButton(
+                    onClick = {
+                        if (viewModel.importThemePreset(pastedJson) == null) {
+                            importError = true
+                        } else {
+                            vibrate(context)
+                            showImportPresetDialog = false
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.theme_preset_import))
+                }
+            },
+            dismissButton = {
+                DolphyTextButton(onClick = { showImportPresetDialog = false }) {
+                    Text(stringResource(R.string.btn_cancel))
+                }
+            }
+        )
+    }
+
+    val doomedPreset = presetToDelete
+    if (doomedPreset != null) {
+        AlertDialog(
+            onDismissRequest = { presetToDelete = null },
+            title = {
+                Text(
+                    text = stringResource(R.string.theme_preset_delete_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = doomedPreset.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            confirmButton = {
+                DolphyButton(
+                    onClick = {
+                        vibrate(context)
+                        viewModel.deleteThemePreset(doomedPreset.id)
+                        presetToDelete = null
+                    }
+                ) {
+                    Text(stringResource(R.string.theme_preset_delete))
+                }
+            },
+            dismissButton = {
+                DolphyTextButton(onClick = { presetToDelete = null }) {
                     Text(stringResource(R.string.btn_cancel))
                 }
             }
@@ -5620,7 +6136,7 @@ fun FeatureCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = TextWhite,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -5656,7 +6172,7 @@ fun InstructionStep(
             Text(
                 text = number,
                 style = MaterialTheme.typography.labelSmall,
-                color = accentColor,
+                color = lightSafeColor(accentColor),
                 fontWeight = FontWeight.Bold
             )
         }
@@ -5664,7 +6180,7 @@ fun InstructionStep(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = TextWhite
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -6220,6 +6736,132 @@ class SpamViewModel(private val application: Application) : AndroidViewModel(app
     fun setAdaptiveColor(enabled: Boolean) {
         prefs.edit { putBoolean("is_adaptive_color", enabled) }
         _isAdaptiveColor.value = enabled
+    }
+
+    // ------------------------------------------------------------------
+    // Theme presets and per-section accents (item 15).
+    //
+    // A preset is one global accent plus an optional accent per
+    // [ThemeSection]. Section accents are stored as a JSON map of
+    // section key -> ARGB int; custom presets as a JSON list. Both survive
+    // restarts via SharedPreferences, and a preset's JSON is also its
+    // export/import format.
+    // ------------------------------------------------------------------
+
+    private val _sectionAccents = MutableStateFlow(
+        ThemePresets.decodeSectionAccents(prefs.getString("theme_section_accents", null))
+    )
+    val sectionAccents: StateFlow<Map<String, Int>> = _sectionAccents
+
+    private val _customThemePresets = MutableStateFlow(
+        ThemePresets.decodeList(prefs.getString("theme_custom_presets", null))
+    )
+
+    private val _themePresets = MutableStateFlow(ThemePresets.BUILT_IN + _customThemePresets.value)
+    val themePresets: StateFlow<List<ThemePreset>> = _themePresets
+
+    private val _activeThemePresetId = MutableStateFlow(
+        prefs.getString("theme_active_preset_id", null)?.takeIf { it.isNotBlank() }
+    )
+    val activeThemePresetId: StateFlow<String?> = _activeThemePresetId
+
+    private fun persistSectionAccents(accents: Map<String, Int>) {
+        prefs.edit { putString("theme_section_accents", ThemePresets.encodeSectionAccents(accents)) }
+        _sectionAccents.value = accents
+    }
+
+    private fun clearActiveThemePreset() {
+        if (_activeThemePresetId.value != null) {
+            _activeThemePresetId.value = null
+            prefs.edit { remove("theme_active_preset_id") }
+        }
+    }
+
+    /** Sets one section's accent. Any manual change detaches the active preset. */
+    fun setSectionAccent(section: ThemeSection, color: Color) {
+        val updated = _sectionAccents.value.toMutableMap()
+        updated[section.key] = color.toArgb()
+        persistSectionAccents(updated)
+        clearActiveThemePreset()
+    }
+
+    /** Drops every per-section override so all sections follow the global accent. */
+    fun resetSectionAccents() {
+        persistSectionAccents(emptyMap())
+        clearActiveThemePreset()
+    }
+
+    private fun persistCustomPresets(customs: List<ThemePreset>) {
+        prefs.edit { putString("theme_custom_presets", ThemePresets.encodeList(customs)) }
+        _customThemePresets.value = customs
+        _themePresets.value = ThemePresets.BUILT_IN + customs
+    }
+
+    private fun setActiveThemePreset(id: String) {
+        _activeThemePresetId.value = id
+        prefs.edit { putString("theme_active_preset_id", id) }
+    }
+
+    /**
+     * Saves the current theme (global accent, adaptive flag, section
+     * accents) as a named custom preset and activates it.
+     * Returns null when the name is blank or too long.
+     */
+    fun saveThemePreset(name: String): ThemePreset? {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || trimmed.length > ThemePresets.MAX_NAME_LENGTH) return null
+        val preset = ThemePreset(
+            id = ThemePresets.newId(),
+            name = ThemePresets.uniqueName(trimmed, _themePresets.value.map { it.name }),
+            globalAccentArgb = _accentColor.value.toArgb(),
+            adaptive = _isAdaptiveColor.value,
+            sectionAccents = _sectionAccents.value,
+        )
+        persistCustomPresets(_customThemePresets.value + preset)
+        setActiveThemePreset(preset.id)
+        return preset
+    }
+
+    /** Applies a preset: global accent (or adaptive mode) plus its section accents. */
+    fun applyThemePreset(preset: ThemePreset) {
+        if (!ThemePresets.validate(preset)) return
+        if (preset.adaptive) {
+            prefs.edit { putInt("accent_color", preset.globalAccentArgb) }
+            _accentColor.value = Color(preset.globalAccentArgb)
+            setAdaptiveColor(true)
+        } else {
+            setAccentColor(Color(preset.globalAccentArgb))
+        }
+        persistSectionAccents(preset.sectionAccents)
+        setActiveThemePreset(preset.id)
+    }
+
+    /** Deletes a custom preset. Built-in presets cannot be deleted. */
+    fun deleteThemePreset(id: String) {
+        val preset = _customThemePresets.value.firstOrNull { it.id == id } ?: return
+        persistCustomPresets(_customThemePresets.value - preset)
+        if (_activeThemePresetId.value == id) clearActiveThemePreset()
+    }
+
+    /** The preset as shareable JSON (same shape as stored on disk). */
+    fun exportThemePreset(preset: ThemePreset): String = ThemePresets.encode(preset)
+
+    /**
+     * Imports a preset from pasted JSON. Returns the saved preset, or null
+     * when the text is not a valid preset. Imported presets always become
+     * custom presets with a fresh id, even if the JSON was exported from a
+     * built-in one.
+     */
+    fun importThemePreset(rawJson: String): ThemePreset? {
+        val decoded = ThemePresets.decode(rawJson) ?: return null
+        val preset = decoded.copy(
+            id = ThemePresets.newId(),
+            builtIn = false,
+            name = ThemePresets.uniqueName(decoded.name, _themePresets.value.map { it.name }),
+        )
+        persistCustomPresets(_customThemePresets.value + preset)
+        setActiveThemePreset(preset.id)
+        return preset
     }
 
     private fun getSystemAccentColor(): Color {

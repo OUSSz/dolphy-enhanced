@@ -11,7 +11,7 @@ run it against hardware you own or are contracted to test.
 | # | Item | Why it matters |
 |---|------|----------------|
 | 1 | Extract the remaining ~355 hardcoded Russian literals from 37 Kotlin files into `strings.xml` | Last real localisation blocker. `FunctionCatalog.kt`, `OtherScreen.kt` and the two BLE/HID screens are done; the NFC trolls, IR and camera screens remain. |
-| 2 | Move `assets/Flipper-IRDB-main` (94 MB) to a downloadable pack | Cuts the APK from 85 MB to ~15 MB. Ship a manifest + a first-run download. |
+| 2 | ~~Move `assets/Flipper-IRDB-main` (94 MB) to a downloadable pack~~ — done in 3.3 | The database is a downloadable pack (`ir-pack-v1`); APK 63 → 38 MB. Manifest + SHA-256 verification (`res/raw/ir_pack_manifest.json`, `IrPackStore`) and a first-run download screen. |
 | 3 | Delete the 354 dead English keys reported by `tools/i18n/check_coverage.py` | Free translation work on every future change. |
 | 4 | Unit tests for `WordlistStore`, `WordlistGenerator`, `CardCatalog`, `RootDetector` | Pure Kotlin logic, no Android deps — cheapest tests in the project. |
 
@@ -22,7 +22,7 @@ run it against hardware you own or are contracted to test.
 | 5 | **Functions screen: sections, favourites, recent** | Search exists now; add a "recently used" row driven by `recordCardUsage`, and let users hide sections they never open. |
 | 6 | **Plugin manager overhaul** | Current install flow is functional but rough: add permission review before install, a signature/hash badge, and an uninstall that actually cleans files. |
 | 7 | **AI module generator** | OpenAI-compatible client: configurable base URL + key stored in `EncryptedSharedPreferences`, prompt → `.dolphyplugin` scaffold, mandatory human review before install. Needs a provider endpoint decided first. |
-| 8 | **IR remote search by brand** | The 94 MB database is there but search is keyword-only; add brand → model → device-type browsing and a "last 10 used" row. |
+| 8 | **IR remote search by brand** | The downloadable IR database is there but search is keyword-only; add brand → model → device-type browsing and a "last 10 used" row. |
 | 9 | **NFC scan → card database lookup** | When a tag is read, resolve ATQA/SAK/AID against `assets/nfc/cards.json` and show the card identity automatically instead of raw hex. |
 | 10 | **Wordlist packs in more languages** | The generator is Latin-only. Add Cyrillic and CJK keyboard patterns to `WordlistGenerator`. |
 

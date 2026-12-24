@@ -30,6 +30,7 @@ import androidx.navigation.NavController
 import com.droid.dolphy.MaterialBackground
 import com.droid.dolphy.R
 import com.droid.dolphy.SectionTopBar
+import com.droid.dolphy.lightSafeColor
 import kotlinx.datetime.Clock
 import java.text.SimpleDateFormat
 import java.util.*
@@ -98,7 +99,7 @@ fun GlobalChatScreen(navController: NavController) {
                         modifier = Modifier
                             .size(24.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF4CAF50)),
+                            .background(lightSafeColor(Color(0xFF4CAF50))),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -210,7 +211,7 @@ fun GlobalMessageBubble(
             Text(
                 text = timeText,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
             )
         }
 
