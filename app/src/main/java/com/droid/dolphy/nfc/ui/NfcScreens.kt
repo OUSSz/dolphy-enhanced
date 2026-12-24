@@ -65,7 +65,12 @@ import com.droid.dolphy.R
 import com.droid.dolphy.SectionTopBar
 import com.droid.dolphy.TextGray
 import com.droid.dolphy.TintedFrameAnimation
+import com.droid.dolphy.nfc.CardCatalog
+import com.droid.dolphy.nfc.CardLookup
+import com.droid.dolphy.nfc.CardLookupResult
+import com.droid.dolphy.nfc.CardMatchReason
 import com.droid.dolphy.nfc.EmulatedNfcTag
+import com.droid.dolphy.nfc.toCardSignature
 import com.droid.dolphy.nfc.NfcTagEmulationStore
 import com.droid.dolphy.nfc.NfcViewModel
 import com.droid.dolphy.nfc.RootNfcHelper
@@ -401,9 +406,22 @@ fun NfcResultScreen(navController: NavController, viewModel: NfcViewModel, scanI
                         SectionCard(title = stringResource(R.string.nfc_section_main)) {
                             KeyValue("UID (hex)", scan!!.uidHex)
                             KeyValue(stringResource(R.string.nfc_technologies), scan!!.techListCsv)
+                            if (!scan!!.atqaHex.isNullOrBlank()) {
+                                KeyValue("ATQA", scan!!.atqaHex!!)
+                            }
+                            if (!scan!!.sakHex.isNullOrBlank()) {
+                                KeyValue("SAK", scan!!.sakHex!!)
+                            }
                             KeyValue("Writable", scan!!.writable?.let { if(it) stringResource(R.string.nfc_yes) else stringResource(R.string.nfc_no) } ?: "—")
                             KeyValue(stringResource(R.string.nfc_memory_size), scan!!.maxSizeBytes?.let { "$it bytes" } ?: "—")
                         }
+                    }
+
+                    item {
+                        CardIdentitySection(
+                            scan = scan!!,
+                            onOpenDatabase = { navController.navigate("other/card_database") },
+                        )
                     }
 
                     if(!scan!!.ndefRecordType.isNullOrBlank()) {
@@ -643,9 +661,131 @@ private fun KeyValue(key: String, value: String) {
 }
 
 @Composable
+private fun CardIdentitySection(scan: NfcScanEntity, onOpenDatabase: () -> Unit) {
+    val context = LocalContext.current
+    val accent = MaterialTheme.colorScheme.primary
+    val lookup = remember(scan) {
+        CardLookup.lookup(CardCatalog.all(context), scan.toCardSignature())
+    }
+
+    SectionCard(title = stringResource(R.string.nfc_section_card_identity)) {
+        when (lookup) {
+            is CardLookupResult.Exact -> {
+                Text(
+                    text = lookup.card.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = matchReasonText(lookup.reason),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accent,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                lookup.card.technical.forEach { (label, value) ->
+                    KeyValue(label, value)
+                }
+                if (lookup.card.notes.isNotBlank()) {
+                    Text(
+                        text = lookup.card.notes,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            is CardLookupResult.Candidates -> {
+                Text(
+                    text = stringResource(R.string.nfc_card_candidates_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                lookup.candidates.forEach { candidate ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = candidate.card.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = matchReasonText(candidate.reason),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+            CardLookupResult.Unknown -> {
+                Text(
+                    text = stringResource(R.string.nfc_card_unknown),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                KeyValue(stringResource(R.string.nfc_card_detected), detectedSummary(scan))
+                Text(
+                    text = stringResource(R.string.nfc_card_unknown_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpenDatabase() }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.nfc_card_open_database),
+                color = accent,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun matchReasonText(reason: CardMatchReason): String = stringResource(
+    when (reason) {
+        CardMatchReason.AID -> R.string.nfc_card_match_aid
+        CardMatchReason.NTAG -> R.string.nfc_card_match_ntag
+        CardMatchReason.ATQA_SAK -> R.string.nfc_card_match_atqa_sak
+        CardMatchReason.ATQA -> R.string.nfc_card_match_atqa
+        CardMatchReason.SAK -> R.string.nfc_card_match_sak
+    }
+)
+
+private fun detectedSummary(scan: NfcScanEntity): String {
+    val parts = listOfNotNull(
+        scan.atqaHex?.let { "ATQA $it" },
+        scan.sakHex?.let { "SAK $it" },
+        scan.ntagType,
+        scan.techListCsv.takeIf { it.isNotBlank() && it != "—" },
+    )
+    return parts.joinToString(" • ").ifBlank { "—" }
+}
+
+@Composable
 private fun HistoryRow(item: NfcScanEntity, onClick: () -> Unit) {
+    val context = LocalContext.current
     val accent = MaterialTheme.colorScheme.primary
     val df = remember { SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()) }
+    val match = remember(item) {
+        CardLookup.lookup(CardCatalog.all(context), item.toCardSignature())
+    }
     MaterialCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -660,6 +800,10 @@ private fun HistoryRow(item: NfcScanEntity, onClick: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text("UID: ${item.uidHex}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+            if (match is CardLookupResult.Exact) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(match.card.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = accent)
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(item.analysisVerdict, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

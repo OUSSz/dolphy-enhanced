@@ -23,6 +23,12 @@ data class NfcScanEntity(
     val analysisVerdict: String,
     val emvDetected: Boolean,
     val emvInfo: String?,
+    /** ISO 14443-A ATQA as "0x0004", captured at scan time for card lookup. */
+    val atqaHex: String? = null,
+    /** ISO 14443-A SAK as "0x08", captured at scan time for card lookup. */
+    val sakHex: String? = null,
+    /** EMV application IDs from the PPSE response, comma-separated. */
+    val aidsCsv: String? = null,
 )
 
 
