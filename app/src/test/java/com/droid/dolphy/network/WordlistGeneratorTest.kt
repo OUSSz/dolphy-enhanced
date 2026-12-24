@@ -44,17 +44,17 @@ class WordlistGeneratorTest {
     // ------------------------------------------------------------------
 
     @Test
-    fun `the shipped recipes are the four documented ones in order`() {
+    fun `the shipped recipes are the six documented ones in order`() {
         assertEquals(
-            listOf("digits8", "years", "word_digits4", "vendor_suffix"),
+            listOf("digits8", "years", "word_digits4", "vendor_suffix", "keyboard_cyrillic", "keyboard_cjk"),
             WordlistGenerator.recipes.map { it.id },
         )
-        assertEquals(listOf(200_000, 60_000, 120_000, 40_000), WordlistGenerator.recipes.map { it.limit })
+        assertEquals(listOf(200_000, 60_000, 120_000, 40_000, 40_000, 40_000), WordlistGenerator.recipes.map { it.limit })
     }
 
     @Test
     fun `the recipe limits add up to the generated pack size`() {
-        assertEquals(420_000, WordlistGenerator.recipes.sumOf { it.limit })
+        assertEquals(500_000, WordlistGenerator.recipes.sumOf { it.limit })
     }
 
     @Test
@@ -173,6 +173,68 @@ class WordlistGeneratorTest {
         assertEquals(336, candidates.toSet().size)
         assertEquals("netgear", candidates[16])
         assertEquals("rostelecom#1", candidates.last())
+    }
+
+    // ------------------------------------------------------------------
+    // keyboard_cyrillic / keyboard_cjk: non-Latin keyboard walks
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `cyrillic keyboard walks start with the full top row then its reverse`() {
+        val candidates = WordlistGenerator.generate(
+            WordlistGenerator.Recipe("keyboard_cyrillic", "?k")
+        ).toList()
+        assertEquals(56, candidates.size)
+        assertEquals(56, candidates.toSet().size)
+        assertEquals(
+            // йцукенгшщзхъ
+            "\u0439\u0446\u0443\u043a\u0435\u043d\u0433\u0448\u0449\u0437\u0445\u044a",
+            candidates.first(),
+        )
+        assertEquals(
+            // ъхзщшгнекуцй
+            "\u044a\u0445\u0437\u0449\u0448\u0433\u043d\u0435\u043a\u0443\u0446\u0439",
+            candidates[1],
+        )
+        assertTrue(candidates.all { it.length >= 8 && it.all { ch -> ch in '\u0400'..'\u04FF' } })
+    }
+
+    @Test
+    fun `cjk keyboard walks start with the full first kana row then its reverse`() {
+        val candidates = WordlistGenerator.generate(
+            WordlistGenerator.Recipe("keyboard_cjk", "?j")
+        ).toList()
+        assertEquals(92, candidates.size)
+        assertEquals(92, candidates.toSet().size)
+        assertEquals(
+            // ぬふあうえおやゆよわほへ
+            "\u306c\u3075\u3042\u3046\u3048\u304a\u3084\u3086\u3088\u308f\u307b\u3078",
+            candidates.first(),
+        )
+        assertEquals(
+            // へほわよゆやおえうあふぬ
+            "\u3078\u307b\u308f\u3088\u3086\u3084\u304a\u3048\u3046\u3042\u3075\u306c",
+            candidates[1],
+        )
+        assertTrue(candidates.all { it.length >= 8 && it.all { ch -> ch in '\u3040'..'\u309F' } })
+    }
+
+    @Test
+    fun `keyboard recipes exhaust their space below the recipe limit`() {
+        // Cyrillic rows of 12, 11 and 9 keys: 30 + 20 + 6 candidates.
+        // Kana rows of 12, 10, 12 and 11 keys: 30 + 12 + 30 + 20 candidates.
+        assertEquals(
+            56,
+            WordlistGenerator.generate(
+                WordlistGenerator.recipes.first { it.id == "keyboard_cyrillic" }
+            ).count(),
+        )
+        assertEquals(
+            92,
+            WordlistGenerator.generate(
+                WordlistGenerator.recipes.first { it.id == "keyboard_cjk" }
+            ).count(),
+        )
     }
 
     // ------------------------------------------------------------------
