@@ -90,6 +90,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.droid.dolphy.bluetooth.audio.AudioScannerScreen
+import com.droid.dolphy.bluetooth.audio.LiveListenScreen
 import com.droid.dolphy.bluetooth.audio.BtAudioStressRunScreen
 import com.droid.dolphy.bluetooth.audio.BtAudioStressScanScreen
 import com.droid.dolphy.network.CameraNetworkResultsScreen
@@ -1415,6 +1416,8 @@ fun MainScaffold(
             }
             functionDestination("audio_scanner") { AudioScannerScreen(screenNavController) }
             functionDestination("other/audio_scanner") { AudioScannerScreen(screenNavController) }
+            functionDestination("live_listen") { LiveListenScreen(screenNavController) }
+            functionDestination("other/live_listen") { LiveListenScreen(screenNavController) }
             functionDestination("other/scooter_hack") {
                 com.droid.dolphy.scooter.ScooterHackScreen(screenNavController)
             }
@@ -1852,6 +1855,7 @@ private val OTHER_ROUTE_PREFIXES = setOf(
     "nfc_result/",
     "nfc_trolls",
     "audio_scanner",
+    "live_listen",
     "bt_audio_stress_scan",
     "bt_audio_stress_run",
     "network_diagnostic_hub",
