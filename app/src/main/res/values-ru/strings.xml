@@ -1265,6 +1265,7 @@
     <string name="ble_spam_desc">Спам запросами сопряжения Apple, Android, Windows и Samsung</string>
     <string name="bond_spam_desc">Флуд запросами сопряжения Bluetooth Classic</string>
     <string name="oui_vendor">Производитель</string>
+    <string name="oui_unknown">Неизвестно</string>
     <string name="ai_title">Генератор модулей с ИИ</string>
     <string name="ai_intro">Опишите модуль — совместимая с OpenAI модель напишет заготовку плагина. Код можно просмотреть до установки.</string>
     <string name="ai_provider">Провайдер</string>

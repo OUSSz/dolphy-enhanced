@@ -1265,6 +1265,7 @@ The authors and contributors accept no responsibility for misuse. By continuing 
     <string name="ble_spam_desc">Pairing-request spam for Apple, Android, Windows and Samsung</string>
     <string name="bond_spam_desc">Bluetooth Classic pairing flood</string>
     <string name="oui_vendor">Manufacturer</string>
+    <string name="oui_unknown">Unknown</string>
     <string name="ai_title">AI module generator</string>
     <string name="ai_intro">Describe a module and let an OpenAI-compatible model write the plugin scaffold. You review the code before it is installed.</string>
     <string name="ai_provider">Provider</string>

@@ -65,6 +65,7 @@ import com.droid.dolphy.bluetooth.whisperpair.DolphyPairExploit
 import com.droid.dolphy.bluetooth.whisperpair.FastPairExploit
 import com.droid.dolphy.bluetooth.whisperpair.hasGoogleFastPair
 import com.droid.dolphy.m3SegmentedItems
+import com.droid.dolphy.network.OuiDatabase
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -670,6 +671,8 @@ fun AudioDeviceRow(
     val dolphyColor = Color(0xFFE91E63)
     val whisperColor = Color(0xFF7C4DFF)
     val busy = status == ConnectionStatus.CONNECTING || status == ConnectionStatus.EXPLOITING
+    val context = LocalContext.current
+    val vendor = remember(device.address) { OuiDatabase.vendor(context, device.address) }
 
     M3SegmentedListItemContainer(
         index = segmentedIndex,
@@ -702,6 +705,13 @@ fun AudioDeviceRow(
                     device.address,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    vendor ?: stringResource(R.string.oui_unknown),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (device.hasFastPair) {
                     Text(

@@ -8,6 +8,18 @@ and the project uses `versionCode = MAJOR * 10 + MINOR` (`3.9` → `39`).
 
 ### Added
 
+- **BLE scanner: OUI/company resolution (#11).** Every discovered BLE
+  device now shows its manufacturer next to it in the scanner list,
+  resolved offline from the first three octets of its MAC address
+  against the bundled `assets/oui/manufacturers.json` table (335
+  curated prefixes) via `OuiDatabase` — in the NRF scanner card (also
+  always shown in the expanded details), the Audio scanner rows, and
+  the WhisperPair scanner / paired / TWS lists. Unknown prefixes show
+  an explicit "Unknown" state (`oui_unknown`, EN/RU) instead of
+  hiding the row. The lookup is cached after the first asset read, so
+  a scan list resolves without any network. `OuiDatabaseTest` covers
+  the bundled table's shape and known vendors, the pure
+  prefix/lookup core, and the no-assets fallback.
 - **Wordlist packs in more languages (#10).** The brute-force password
   dialog can now add bundled wordlist packs per language, from a picker
   ("Add a language pack") that lists the packs not added yet:

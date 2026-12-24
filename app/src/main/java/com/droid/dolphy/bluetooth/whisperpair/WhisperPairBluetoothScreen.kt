@@ -79,6 +79,7 @@ import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import com.droid.dolphy.MaterialBackground
 import com.droid.dolphy.R
+import com.droid.dolphy.network.OuiDatabase
 
 private enum class Screen { Scanner, Paired, Recordings, Tws }
 
@@ -221,6 +222,7 @@ fun WhisperPairBluetoothScreen(navController: NavController) {
                         )
 
                         Screen.Paired -> PairedTab(
+                            context = context,
                             devices = devices.filter { pairedDevices.contains(it.address) },
                             audioStates = audioStates,
                             exploitResults = exploitResults,
@@ -419,6 +421,7 @@ private fun ScannerTab(
             contentPadding = PaddingValues(bottom = 120.dp)
         ) {
             items(devices.sortedByDescending { it.rssi }, key = { it.address }) { device ->
+                val vendor = remember(device.address) { OuiDatabase.vendor(context, device.address) }
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Row(
@@ -444,6 +447,7 @@ private fun ScannerTab(
                             }
                         }
                         Text(device.address, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        Text(vendor ?: stringResource(R.string.oui_unknown), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         Text("RSSI: ${device.rssi}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         Text(stringResource(R.string.whisperpair_connecting_ru) + ": ${device.status}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         exploitResults[device.address]?.let {
@@ -473,6 +477,7 @@ private fun ScannerTab(
 
 @Composable
 private fun PairedTab(
+    context: Context,
     devices: List<FastPairDevice>,
     audioStates: Map<String, AudioConnectionState>,
     exploitResults: Map<String, String>,
@@ -490,10 +495,12 @@ private fun PairedTab(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(devices, key = { it.address }) { device ->
+                    val vendor = remember(device.address) { OuiDatabase.vendor(context, device.address) }
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {
                             Text(device.name ?: stringResource(R.string.whisperpair_unknown_device), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                             Text(device.address, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            Text(vendor ?: stringResource(R.string.oui_unknown), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                             audioStates[device.address]?.message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
                             exploitResults[device.address]?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
                         }
@@ -677,6 +684,7 @@ private fun TwsTab(
             contentPadding = PaddingValues(bottom = 120.dp)
         ) {
             items(devices.sortedByDescending { it.rssi }, key = { it.address }) { device ->
+                val vendor = remember(device.address) { OuiDatabase.vendor(context, device.address) }
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Text(
@@ -687,6 +695,7 @@ private fun TwsTab(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(device.address, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        Text(vendor ?: stringResource(R.string.oui_unknown), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         if (device.rssi != Short.MIN_VALUE.toInt()) {
                             Text("RSSI: ${device.rssi}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         }
