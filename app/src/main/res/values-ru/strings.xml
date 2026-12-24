@@ -319,6 +319,10 @@
     <string name="ir_rename_remote">Переименовать пульт</string>
     <string name="ir_search">Поиск</string>
     <string name="ir_search_brand">Поиск бренда</string>
+    <string name="ir_search_model">Поиск модели</string>
+    <string name="ir_filter_device_type">Тип устройства</string>
+    <string name="ir_filter_brand">Бренд</string>
+    <string name="ir_recently_used">Недавние</string>
     <string name="ir_section_digits">Цифры</string>
     <string name="ir_section_media">Медиа</string>
     <string name="ir_section_menu">Меню</string>
