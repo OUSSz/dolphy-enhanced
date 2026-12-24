@@ -130,7 +130,9 @@ fun PcHidWorkspaceScreen(
     capsLock: Boolean,
     onBack: () -> Unit,
     sensitivityMove: Float = 1.5f,
-    sensitivityScroll: Float = 0.4f
+    sensitivityScroll: Float = 0.4f,
+    layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
+    onLayoutChange: (HidKeyboardLayout) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
@@ -264,6 +266,16 @@ fun PcHidWorkspaceScreen(
                         Text(stringResource(item.titleRes))
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(12.dp))
+                HidKeyboardLayoutPicker(
+                    layout = layout,
+                    onLayoutChange = onLayoutChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                )
             }
         }
     ) {
@@ -313,10 +325,11 @@ fun PcHidWorkspaceScreen(
                     PcSection.Mouse -> PcMouseSection(
                         hidConnection = hidConnection,
                         sensitivityMove = sensitivityMove,
-                        sensitivityScroll = sensitivityScroll
+                        sensitivityScroll = sensitivityScroll,
+                        layout = layout,
                     )
-                    PcSection.Keyboard -> PcKeyboardSection(hidConnection, capsLock)
-                    PcSection.Controls -> PcConsumerControlsSection(hidConnection)
+                    PcSection.Keyboard -> PcKeyboardSection(hidConnection, capsLock, layout)
+                    PcSection.Controls -> PcConsumerControlsSection(hidConnection, layout)
                     PcSection.BadHid -> BadHidSection(
                         scripts = scripts,
                         editMode = badHidEditMode,
@@ -378,7 +391,7 @@ fun PcHidWorkspaceScreen(
                                     delay(50)
                                     hidConnection.modifierUp("MOD_LMETA")
                                     delay(800)
-                                    DuckyUtils.typeText(hidConnection, finalUrl)
+                                    DuckyUtils.typeText(hidConnection, finalUrl, layout)
                                     DuckyUtils.tapKey(hidConnection, "ENTER")
                                 } catch (e: Exception) {}
                             }
@@ -409,6 +422,7 @@ fun PcHidWorkspaceScreen(
                                                 title = winTitle,
                                                 commands = commands
                                             ),
+                                            layout = layout,
                                             onProgress = { p -> flipperWinProgress = p }
                                         )
                                     } finally {
@@ -445,6 +459,7 @@ fun PcHidWorkspaceScreen(
                                                 title = macTitle,
                                                 commands = commands
                                             ),
+                                            layout = layout,
                                             onProgress = { p -> flipperMacProgress = p }
                                         )
                                     } finally {
@@ -469,7 +484,7 @@ fun PcHidWorkspaceScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 notepadRunning = true
                                 notepadJob = scope.launch {
-                                    runCatching { sendToNotepad(hidConnection, text) }
+                                    runCatching { sendToNotepad(hidConnection, text, layout) }
                                         .onFailure {
                                             Toast.makeText(context, notepadFailMsg, Toast.LENGTH_SHORT).show()
                                         }
@@ -492,6 +507,7 @@ fun PcHidWorkspaceScreen(
                                         hidConnection = hidConnection,
                                         context = context,
                                         script = script,
+                                        layout = layout,
                                         onProgress = { progress ->
                                             updateScript(script.id) { it.copy(running = true, progress = progress) }
                                         }
@@ -513,7 +529,8 @@ fun PcHidWorkspaceScreen(
 private fun PcMouseSection(
     hidConnection: Connection,
     sensitivityMove: Float = 1.5f,
-    sensitivityScroll: Float = 0.4f
+    sensitivityScroll: Float = 0.4f,
+    layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
 ) {
     val scope = rememberCoroutineScope()
     Column(modifier = Modifier.fillMaxSize()) {
@@ -704,7 +721,7 @@ private fun PcMouseSection(
                 icon = Icons.Default.Refresh,
                 contentDescription = stringResource(R.string.hid_reboot),
                 onClick = {
-                    scope.launch { runWinRunCommand(hidConnection, "shutdown /r /t 0") }
+                    scope.launch { runWinRunCommand(hidConnection, "shutdown /r /t 0", layout) }
                 }
             )
             PcIconControlButton(
@@ -712,7 +729,7 @@ private fun PcMouseSection(
                 icon = Icons.Default.PowerSettingsNew,
                 contentDescription = stringResource(R.string.hid_shutdown),
                 onClick = {
-                    scope.launch { runWinRunCommand(hidConnection, "shutdown /s /t 0") }
+                    scope.launch { runWinRunCommand(hidConnection, "shutdown /s /t 0", layout) }
                 }
             )
         }
@@ -746,7 +763,11 @@ private fun PcIconControlButton(
 
 @SuppressLint("MissingPermission")
 @Composable
-private fun PcKeyboardSection(hidConnection: Connection, capsLock: Boolean) {
+private fun PcKeyboardSection(
+    hidConnection: Connection,
+    capsLock: Boolean,
+    layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
+) {
     Box(modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val keyboardLong = maxHeight
@@ -773,6 +794,7 @@ private fun PcKeyboardSection(hidConnection: Connection, capsLock: Boolean) {
                         settingsPlum = { },
                         capsLock = capsLock,
                         scale = scale,
+                        layout = layout,
                         modifier = Modifier
                             .fillMaxWidth()
                             .wrapContentHeight()
@@ -1065,20 +1087,28 @@ private suspend fun sendMediaTap(connection: Connection, key: String) {
     }
 }
 
-private suspend fun runWinRunCommand(connection: Connection, command: String) {
+private suspend fun runWinRunCommand(
+    connection: Connection,
+    command: String,
+    layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
+) {
     DuckyUtils.tapModifiersAndKey(connection, modifiers = listOf("MOD_LMETA"), key = "R")
     delay(360)
-    DuckyUtils.typeText(connection, command)
+    DuckyUtils.typeText(connection, command, layout)
     DuckyUtils.tapKey(connection, "ENTER")
 }
 
-private suspend fun sendToNotepad(connection: Connection, text: String) {
+private suspend fun sendToNotepad(
+    connection: Connection,
+    text: String,
+    layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
+) {
     DuckyUtils.tapModifiersAndKey(connection, modifiers = listOf("MOD_LMETA"), key = "R")
     delay(420)
-    DuckyUtils.typeText(connection, "notepad")
+    DuckyUtils.typeText(connection, "notepad", layout)
     DuckyUtils.tapKey(connection, "ENTER")
     delay(900)
-    DuckyUtils.typeText(connection, text)
+    DuckyUtils.typeText(connection, text, layout)
 }
 
 private suspend fun loadBundledDuckyScript(context: Context, assetPath: String): List<DuckyCommand> {
@@ -1095,11 +1125,12 @@ private suspend fun runScript(
     hidConnection: Connection,
     context: Context,
     script: DuckyScriptItem,
+    layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
     onProgress: (Float) -> Unit,
 ) {
     if (script.commands.isEmpty()) return
     trackBadHidRun(context)
-    DuckyUtils.execute(hidConnection, script.commands, onProgress)
+    DuckyUtils.execute(hidConnection, script.commands, layout, onProgress)
 }
 
 private fun sanitizeNotepadText(input: String): String {
@@ -1114,7 +1145,14 @@ private fun sanitizeNotepadText(input: String): String {
             ch == '.' || ch == ',' || ch == '/' || ch == ':' || ch == ';' ||
             ch == '\\' || ch == '"' || ch == '\'' || ch == '(' || ch == ')' ||
             ch == '!' || ch == '?' || ch == '@' || ch == '#' || ch == '$' ||
-            ch == '%' || ch == '^' || ch == '&' || ch == '*'
+            ch == '%' || ch == '^' || ch == '&' || ch == '*' ||
+            // Layout-specific characters the layouts can type (AZERTY/QWERTZ).
+            ch == 'é' || ch == 'è' || ch == 'à' || ch == 'ç' || ch == 'ù' ||
+            ch == 'ä' || ch == 'ö' || ch == 'ü' || ch == 'ß' ||
+            ch == '€' || ch == '§' || ch == '£' || ch == 'µ' || ch == '°' ||
+            ch == '²' || ch == '³' || ch == '`' || ch == '~' ||
+            ch == '[' || ch == ']' || ch == '{' || ch == '}' ||
+            ch == '<' || ch == '>' || ch == '|' || ch == '¨' || ch == '´'
         ) {
             allowed.append(ch)
         }

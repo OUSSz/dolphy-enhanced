@@ -56,6 +56,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -113,6 +116,7 @@ import org.json.JSONObject
 fun Combo(
     hidConnection: Connection?,
     capsLock: Boolean,
+    layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
 ) {
     var mode by remember { mutableStateOf("keyboard") }
 
@@ -137,7 +141,7 @@ fun Combo(
     }
 
     if (mode == "keyboard") {
-        Keyboard(hidConnection, togglePlum, settingsPlum, capsLock)
+        Keyboard(hidConnection, togglePlum, settingsPlum, capsLock, layout = layout)
     } else {
         Touchpad(hidConnection, togglePlum, settingsPlum)
     }
@@ -193,7 +197,9 @@ fun HidMainScreen(
     sensitivityScroll: Float = 0.4f,
     accentColor: Color = Color.Unspecified,
     isBadHidMode: Boolean = false,
-    onModeChange: (Boolean) -> Unit = {}
+    onModeChange: (Boolean) -> Unit = {},
+    layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
+    onLayoutChange: (HidKeyboardLayout) -> Unit = {},
 ) {
     val currentAccent = if (accentColor != Color.Unspecified) accentColor else MaterialTheme.colorScheme.primary
     if (hidConnection == null) {
@@ -210,7 +216,9 @@ fun HidMainScreen(
         ScreenshotSpamScreen(
             hidConnection = hidConnection,
             onBack = { onModeChange(false) },
-            accentColor = currentAccent
+            accentColor = currentAccent,
+            layout = layout,
+            onLayoutChange = onLayoutChange,
         )
         return
     }
@@ -246,6 +254,14 @@ fun HidMainScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        HidKeyboardLayoutPicker(
+            layout = layout,
+            onLayoutChange = onLayoutChange,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         Box(
             modifier = Modifier.fillMaxSize()
         ) {
@@ -254,6 +270,38 @@ fun HidMainScreen(
                 sensitivityMove = sensitivityMove,
                 sensitivityScroll = sensitivityScroll
             )
+        }
+    }
+}
+
+/**
+ * Keyboard layout picker: the layout of the target machine. The caller
+ * persists the choice; it drives both the on-screen keyboard labels and the
+ * keystrokes [DuckyUtils.typeText] sends.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HidKeyboardLayoutPicker(
+    layout: HidKeyboardLayout,
+    onLayoutChange: (HidKeyboardLayout) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(
+            stringResource(R.string.hid_keyboard_layout),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            HidKeyboardLayout.entries.forEachIndexed { index, item ->
+                SegmentedButton(
+                    selected = layout == item,
+                    onClick = { onLayoutChange(item) },
+                    shape = SegmentedButtonDefaults.itemShape(index, HidKeyboardLayout.entries.size),
+                    label = { Text(stringResource(item.labelRes), maxLines = 1) },
+                )
+            }
         }
     }
 }
@@ -360,7 +408,9 @@ private fun MobileProfileScreen(
 private fun ScreenshotSpamScreen(
     hidConnection: Connection,
     onBack: () -> Unit,
-    accentColor: Color = Color.Unspecified
+    accentColor: Color = Color.Unspecified,
+    layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
+    onLayoutChange: (HidKeyboardLayout) -> Unit = {},
 ) {
     val currentAccent = if (accentColor != Color.Unspecified) accentColor else MaterialTheme.colorScheme.primary
     BackHandler(onBack = onBack)
@@ -583,6 +633,12 @@ private fun ScreenshotSpamScreen(
         ) {
             val anyActive = screenshotSpamActive || volumeSpamActive || backSpamActive || homeSpamActive || phantomClicksActive || scripts.any { it.running }
 
+            HidKeyboardLayoutPicker(
+                layout = layout,
+                onLayoutChange = onLayoutChange,
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            )
+
             if (anyActive) {
                 Card(
                     modifier = Modifier
@@ -716,7 +772,7 @@ private fun ScreenshotSpamScreen(
                                         "https://www.google.com/search?q=${targetUrl.replace(" ", "+")}"
                                     }
 
-                                    DuckyUtils.typeText(hidConnection, finalQuery)
+                                    DuckyUtils.typeText(hidConnection, finalQuery, layout)
                                     DuckyUtils.tapKey(hidConnection, "ENTER")
                                 } catch (e: Exception) {
                                 }
@@ -773,7 +829,7 @@ private fun ScreenshotSpamScreen(
                                 val job = scope.launch {
                                     try {
                                         while (true) {
-                                            DuckyUtils.execute(hidConnection, script.commands)
+                                            DuckyUtils.execute(hidConnection, script.commands, layout)
                                             delay(100)
                                         }
                                     } finally {
@@ -1066,7 +1122,8 @@ fun Keyboard(
     settingsPlum: @Composable (Modifier) -> Unit,
     capsLock: Boolean,
     modifier: Modifier = Modifier,
-    scale: Float = 1f
+    scale: Float = 1f,
+    layout: HidKeyboardLayout = HidKeyboardLayout.QWERTY,
 ) {
     var layer by remember { mutableStateOf(Layer.DEFAULT) }
 
@@ -1108,34 +1165,18 @@ fun Keyboard(
         }
 
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            PlumSymbol(hidConnection, "GRAVE", label = "~\n`", modifier = key())
-            listOf(
-                "1" to "!\n1",
-                "2" to "@\n2",
-                "3" to "#\n3",
-                "4" to "$\n4",
-                "5" to "%\n5",
-                "6" to "^\n6",
-                "7" to "&\n7",
-                "8" to "*\n8",
-                "9" to "(\n9",
-                "0" to ")\n0",
-            ).forEach { (value, label) ->
+            layout.numberRow().forEach { (value, label) ->
                 PlumSymbol(hidConnection, value, label = label, modifier = key())
             }
-            PlumSymbol(hidConnection, "MINUS", label = "_\n-", modifier = key())
-            PlumSymbol(hidConnection, "EQUAL", label = "+\n=", modifier = key())
             PlumSymbol(hidConnection, "BACKSPACE", label = "Backspace", modifier = key(2.2f))
         }
 
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
             PlumSymbol(hidConnection, "TAB", label = "Tab", modifier = key(1.8f))
-            listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P").forEach {
-                PlumSymbol(hidConnection, it, label = it, modifier = key())
+            val topRow = layout.topLetterRow()
+            topRow.forEachIndexed { index, (value, label) ->
+                PlumSymbol(hidConnection, value, label = label, modifier = key(if (index == topRow.lastIndex) 1.4f else 1f))
             }
-            PlumSymbol(hidConnection, "LEFTBRACE", label = "{\n[", modifier = key())
-            PlumSymbol(hidConnection, "RIGHTBRACE", label = "}\n]", modifier = key())
-            PlumSymbol(hidConnection, "BACKSLASH", label = "|\n\\", modifier = key(1.4f))
         }
 
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -1147,22 +1188,17 @@ fun Keyboard(
                 activeDot = true,
                 active = capsLock
             )
-            listOf("A", "S", "D", "F", "G", "H", "J", "K", "L").forEach {
-                PlumSymbol(hidConnection, it, label = it, modifier = key())
+            layout.homeLetterRow().forEach { (value, label) ->
+                PlumSymbol(hidConnection, value, label = label, modifier = key())
             }
-            PlumSymbol(hidConnection, "SEMICOLON", label = ":\n;", modifier = key())
-            PlumSymbol(hidConnection, "APOSTROPHE", label = "\"\n'", modifier = key())
             PlumSymbol(hidConnection, "ENTER", label = "Return", modifier = key(2.2f))
         }
 
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
             PlumModifier(hidConnection, "MOD_LSHIFT", label = "Shift", modifier = key(2.5f))
-            listOf("Z", "X", "C", "V", "B", "N", "M").forEach {
-                PlumSymbol(hidConnection, it, label = it, modifier = key())
+            layout.bottomLetterRow().forEach { (value, label) ->
+                PlumSymbol(hidConnection, value, label = label, modifier = key())
             }
-            PlumSymbol(hidConnection, "COMMA", label = "<\n,", modifier = key())
-            PlumSymbol(hidConnection, "DOT", label = ">\n.", modifier = key())
-            PlumSymbol(hidConnection, "SLASH", label = "?\n/", modifier = key())
             PlumModifier(hidConnection, "MOD_RSHIFT", label = "Shift", modifier = key(2.5f))
         }
 

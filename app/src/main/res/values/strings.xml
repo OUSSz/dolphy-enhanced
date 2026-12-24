@@ -232,6 +232,10 @@
     <string name="hid_power">Power</string>
     <string name="hid_touchpad">Touchpad</string>
     <string name="hid_keyboard">Keyboard</string>
+    <string name="hid_keyboard_layout">Keyboard layout</string>
+    <string name="hid_layout_azerty">AZERTY</string>
+    <string name="hid_layout_qwerty">QWERTY</string>
+    <string name="hid_layout_qwertz">QWERTZ</string>
     <string name="hid_import_duckyscript">Import DuckyScript</string>
     <string name="hid_screenshot_spam">Screenshot Spam</string>
     <string name="hid_volume_spam">Volume Spam</string>
