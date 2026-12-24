@@ -43,7 +43,7 @@ import java.nio.file.Files
  * (`javap -v android.content.Context`, abstract methods only) so the
  * signatures match the compiler's classpath exactly — including each
  * parameter's nullability, taken from the stub jar's `@Nullable` /
- * `@NonNull` annotations. Only three members do anything meaningful:
+ * `@NonNull` annotations. Only four members do anything meaningful:
  *  - [getAssets] throws: the tested stores guard asset reads with
  *    `runCatching`, so a missing asset surfaces as an empty result, never a
  *    crash — exactly the branch the tests assert.
@@ -52,6 +52,9 @@ import java.nio.file.Files
  *    working directory.
  *  - [getContentResolver] throws: no tested path needs it; failing loudly
  *    beats silently returning null if one ever does.
+ *  - [getSharedPreferences] returns an [InMemorySharedPreferences] per file
+ *    name, so preference-backed stores (the AI key store) round-trip like
+ *    the real thing.
  *
  * Everything else returns a harmless default (false / 0 / an empty array /
  * `this` for the `create*Context` family) or throws
@@ -182,7 +185,8 @@ class FakeContext : Context() {
 
     override fun getResources(): Resources = throw UnsupportedOperationException("FakeContext does not support getResources")
 
-    override fun getSharedPreferences(p0: String, p1: Int): SharedPreferences = throw UnsupportedOperationException("FakeContext does not support getSharedPreferences")
+    override fun getSharedPreferences(p0: String, p1: Int): SharedPreferences =
+        sharedPrefs.getOrPut(p0) { InMemorySharedPreferences() }
 
     override fun getSystemService(p0: String): Any = throw UnsupportedOperationException("FakeContext does not support getSystemService")
 
@@ -309,5 +313,112 @@ class FakeContext : Context() {
     override fun unregisterReceiver(p0: BroadcastReceiver) {
     }
 
+    /** One in-memory store per preferences file name, shared across calls. */
+    private val sharedPrefs = mutableMapOf<String, SharedPreferences>()
+
+}
+
+/**
+ * Minimal in-memory [SharedPreferences] for unit tests: `getString` /
+ * `putString` / `remove` / `contains` behave like the real thing, synchronously
+ * (both `commit()` and `apply()` write through immediately). Everything else
+ * returns its default. One instance backs one preferences file; [FakeContext]
+ * hands out the same instance per file name.
+ */
+class InMemorySharedPreferences : SharedPreferences {
+
+    private val data = mutableMapOf<String, Any?>()
+
+    override fun getAll(): MutableMap<String, *> = data.toMutableMap()
+
+    override fun getString(key: String?, defValue: String?): String? =
+        (data[key] as? String) ?: defValue
+
+    @Suppress("UNCHECKED_CAST")
+    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? =
+        (data[key] as? MutableSet<String>) ?: defValues
+
+    override fun getInt(key: String?, defValue: Int): Int =
+        (data[key] as? Int) ?: defValue
+
+    override fun getLong(key: String?, defValue: Long): Long =
+        (data[key] as? Long) ?: defValue
+
+    override fun getFloat(key: String?, defValue: Float): Float =
+        (data[key] as? Float) ?: defValue
+
+    override fun getBoolean(key: String?, defValue: Boolean): Boolean =
+        (data[key] as? Boolean) ?: defValue
+
+    override fun contains(key: String?): Boolean = data.containsKey(key)
+
+    override fun edit(): SharedPreferences.Editor = Editor()
+
+    override fun registerOnSharedPreferenceChangeListener(
+        listener: SharedPreferences.OnSharedPreferenceChangeListener?,
+    ) {
+    }
+
+    override fun unregisterOnSharedPreferenceChangeListener(
+        listener: SharedPreferences.OnSharedPreferenceChangeListener?,
+    ) {
+    }
+
+    private inner class Editor : SharedPreferences.Editor {
+        private val pending = mutableMapOf<String, Any?>()
+        private val removals = mutableSetOf<String>()
+        private var clearAll = false
+
+        override fun putString(key: String?, value: String?): SharedPreferences.Editor {
+            pending[key!!] = value
+            return this
+        }
+
+        override fun putStringSet(key: String?, values: MutableSet<String>?): SharedPreferences.Editor {
+            pending[key!!] = values?.toMutableSet()
+            return this
+        }
+
+        override fun putInt(key: String?, value: Int): SharedPreferences.Editor {
+            pending[key!!] = value
+            return this
+        }
+
+        override fun putLong(key: String?, value: Long): SharedPreferences.Editor {
+            pending[key!!] = value
+            return this
+        }
+
+        override fun putFloat(key: String?, value: Float): SharedPreferences.Editor {
+            pending[key!!] = value
+            return this
+        }
+
+        override fun putBoolean(key: String?, value: Boolean): SharedPreferences.Editor {
+            pending[key!!] = value
+            return this
+        }
+
+        override fun remove(key: String?): SharedPreferences.Editor {
+            removals += key!!
+            return this
+        }
+
+        override fun clear(): SharedPreferences.Editor {
+            clearAll = true
+            return this
+        }
+
+        override fun commit(): Boolean {
+            apply()
+            return true
+        }
+
+        override fun apply() {
+            if (clearAll) data.clear()
+            removals.forEach { data.remove(it) }
+            data.putAll(pending)
+        }
+    }
 }
 

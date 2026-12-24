@@ -374,18 +374,32 @@ CI now installs the Android SDK without the broken setup action.
 ## 2.9 additions
 
 ### AI module generator
-`plugin/ai/AiModuleProvider.kt` + `plugin/ai/AiModuleScreen.kt`.
+`plugin/ai/AiModuleProvider.kt` + `plugin/ai/AiModuleScreen.kt` +
+`plugin/ai/AiKeyStore.kt` + `plugin/ai/PluginValidator.kt`.
 
 Any OpenAI-compatible endpoint works — OpenRouter, Groq, Together, a local
 Ollama/llama.cpp with `/v1` compatibility. You fill in base URL, model and API
-key; the key stays in the app's preferences and is sent **only** to that address.
-The app makes no request until you press Generate.
+key; the key is stored encrypted on the device (`AiKeyStore`, with a
+plain-preferences fallback only when the Keystore is unavailable, and a
+one-time migration for keys saved by older versions) and is sent **only** to
+that address. The app makes no request until you press Generate.
 
-The flow is deliberately three steps: describe → generate → **review the code on
-screen** → install. Generated plugins are executable Python with the permissions
-they declare, so installation is gated behind the preview, then handed to the
-existing `PluginManager.installFromFile` path (same validation as a downloaded
-plugin).
+The flow is deliberately four steps: describe → generate → **review the code
+on screen** → install. Describe is free text or one of four templates (device
+info, Bluetooth scan, Wi-Fi switch, quick notes) that fill in a complete
+prompt, permission group included. Before Install is offered, the generated
+source is checked by `PluginValidator` against the contract the model is
+given: required header metadata, one `BasePlugin` subclass with a screen,
+declared permissions from the allowed groups only, and no sandbox escapes
+(`subprocess`, `eval`, raw sockets, …). Errors block installation; warnings
+(raw network imports, file access, over 120 lines) are shown but do not. The
+declared permissions are listed in the review card, so the install decision
+is made with the code and its permissions in front of you. Installation then
+goes through the existing `PluginManager.installFromFile` path (same
+validation as a downloaded plugin).
+
+No fake "AI": generation is a real call to the provider endpoint you
+configured, and the template prompts are plain text, not a model.
 
 ### Documentation scope
 The roadmap no longer carries an editorial list of what the fork refuses to do —

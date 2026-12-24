@@ -156,6 +156,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended:1.6.8")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation(libs.androidx.security.crypto)
 
     implementation("no.nordicsemi.android:ble:2.7.2")
     implementation("no.nordicsemi.android:ble-ktx:2.7.2")

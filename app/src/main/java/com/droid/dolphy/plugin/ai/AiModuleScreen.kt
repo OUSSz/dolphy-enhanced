@@ -1,6 +1,6 @@
 package com.droid.dolphy.plugin.ai
 
-import androidx.compose.foundation.horizontalScroll
+import android.content.Context
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,15 +9,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,8 +30,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,6 +37,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -54,10 +59,11 @@ import java.io.File
 /**
  * AI module generator.
  *
- * Three steps, deliberately separated: configure a provider, describe the module,
- * review the generated code. Installation only happens after the code is on
- * screen — a generated plugin is executable Python with the permissions it
- * declares, so blind install would be reckless.
+ * Four steps, deliberately separated: configure a provider, describe the
+ * module (free text, or start from a template), review the generated code,
+ * install. Installation only happens after the code is on screen *and* passes
+ * [PluginValidator] — a generated plugin is executable Python with the
+ * permissions it declares, so blind install would be reckless.
  */
 /**
  * Endpoints that speak the OpenAI chat-completions dialect. Picking one only
@@ -71,6 +77,55 @@ private val PROVIDER_PRESETS = listOf(
     Triple("https://api.mistral.ai/v1", "mistral-large-latest", "Mistral"),
     Triple("http://localhost:11434/v1", "llama3.1", "Ollama"),
 )
+
+/**
+ * Guided starting points. Tapping one fills the prompt field with a complete
+ * module description — permission group included, so the model declares it.
+ * The text stays editable: a template is a starting point, not a fixed
+ * choice. The prompts themselves are string resources, not literals.
+ */
+private data class AiTemplate(val titleRes: Int, val promptRes: Int)
+
+private val AI_TEMPLATES = listOf(
+    AiTemplate(R.string.ai_template_info_title, R.string.ai_template_info_prompt),
+    AiTemplate(R.string.ai_template_scan_title, R.string.ai_template_scan_prompt),
+    AiTemplate(R.string.ai_template_toggle_title, R.string.ai_template_toggle_prompt),
+    AiTemplate(R.string.ai_template_notes_title, R.string.ai_template_notes_prompt),
+)
+
+/** Localises one [PluginValidator.Issue] for the review card. */
+private fun issueText(context: Context, issue: PluginValidator.Issue): String {
+    val detail = issue.detail.orEmpty()
+    return when (issue.code) {
+        PluginValidator.IssueCode.MISSING_ID -> context.getString(R.string.ai_issue_missing_id)
+        PluginValidator.IssueCode.INVALID_ID -> context.getString(R.string.ai_issue_invalid_id, detail)
+        PluginValidator.IssueCode.MISSING_NAME -> context.getString(R.string.ai_issue_missing_name)
+        PluginValidator.IssueCode.MISSING_VERSION -> context.getString(R.string.ai_issue_missing_version)
+        PluginValidator.IssueCode.INVALID_VERSION -> context.getString(R.string.ai_issue_invalid_version, detail)
+        PluginValidator.IssueCode.MISSING_DESCRIPTION -> context.getString(R.string.ai_issue_missing_description)
+        PluginValidator.IssueCode.MISSING_ICON -> context.getString(R.string.ai_issue_missing_icon)
+        PluginValidator.IssueCode.NO_PLUGIN_CLASS -> context.getString(R.string.ai_issue_no_plugin_class)
+        PluginValidator.IssueCode.MULTIPLE_PLUGIN_CLASSES -> context.getString(R.string.ai_issue_multiple_plugin_classes)
+        PluginValidator.IssueCode.NO_SCREEN -> context.getString(R.string.ai_issue_no_screen)
+        PluginValidator.IssueCode.UNKNOWN_PERMISSION -> context.getString(R.string.ai_issue_unknown_permission, detail)
+        PluginValidator.IssueCode.BANNED_CONSTRUCT -> context.getString(R.string.ai_issue_banned, detail)
+        PluginValidator.IssueCode.NETWORK_IMPORT -> context.getString(R.string.ai_issue_network_import, detail)
+        PluginValidator.IssueCode.FILE_ACCESS -> context.getString(R.string.ai_issue_file_access)
+        PluginValidator.IssueCode.TOO_LONG -> context.getString(R.string.ai_issue_too_long, detail)
+        PluginValidator.IssueCode.UNBALANCED_BRACKETS -> context.getString(R.string.ai_issue_unbalanced, detail)
+    }
+}
+
+@Composable
+private fun ValidationRow(icon: ImageVector, text: String, color: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color)
+    }
+}
 
 @Composable
 fun AiModuleScreen(navController: NavController) {
@@ -186,6 +241,25 @@ fun AiModuleScreen(navController: NavController) {
                     contentPadding = 16.dp
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            stringResource(R.string.ai_templates),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AI_TEMPLATES.forEach { template ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { prompt = context.getString(template.promptRes) },
+                                    label = { Text(stringResource(template.titleRes)) }
+                                )
+                            }
+                        }
                         OutlinedTextField(
                             value = prompt,
                             onValueChange = { prompt = it },
@@ -242,6 +316,7 @@ fun AiModuleScreen(navController: NavController) {
 
                 // ---- review + install ----
                 result?.let { code ->
+                    val validation = remember(code) { PluginValidator.validate(code) }
                     MaterialCard(
                         modifier = Modifier.fillMaxWidth(),
                         accentColor = accent,
@@ -253,6 +328,50 @@ fun AiModuleScreen(navController: NavController) {
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
+                            Text(
+                                stringResource(R.string.ai_validation_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (validation.errors.isEmpty() && validation.warnings.isEmpty()) {
+                                ValidationRow(
+                                    Icons.Default.CheckCircle,
+                                    stringResource(R.string.ai_validation_ok),
+                                    MaterialTheme.colorScheme.primary,
+                                )
+                            } else {
+                                validation.errors.forEach { issue ->
+                                    ValidationRow(
+                                        Icons.Default.Error,
+                                        issueText(context, issue),
+                                        MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                                validation.warnings.forEach { issue ->
+                                    ValidationRow(
+                                        Icons.Default.Warning,
+                                        issueText(context, issue),
+                                        MaterialTheme.colorScheme.tertiary,
+                                    )
+                                }
+                            }
+                            Text(
+                                stringResource(R.string.ai_permissions) + ": " +
+                                    if (validation.permissions.isEmpty()) {
+                                        stringResource(R.string.ai_permissions_none)
+                                    } else {
+                                        validation.permissions.joinToString(", ")
+                                    },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (validation.errors.isNotEmpty()) {
+                                Text(
+                                    stringResource(R.string.ai_validation_blocked),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                             SelectionContainer {
                                 Text(
                                     text = code,
@@ -269,8 +388,7 @@ fun AiModuleScreen(navController: NavController) {
                                     scope.launch {
                                         val outcome = withContext(Dispatchers.IO) {
                                             runCatching {
-                                                val id = Regex("__id__\\s*=\\s*\"([^\"]+)\"")
-                                                    .find(code)?.groupValues?.get(1) ?: "ai_module"
+                                                val id = validation.pluginId ?: "ai_module"
                                                 val file = File(context.cacheDir, "$id.dolphyplugin")
                                                 file.writeText(code, Charsets.UTF_8)
                                                 PluginManager.installFromFile(file)
@@ -286,6 +404,7 @@ fun AiModuleScreen(navController: NavController) {
                                         if (outcome.isSuccess) result = null
                                     }
                                 },
+                                enabled = validation.isValid,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(Icons.Default.Download, contentDescription = null)
