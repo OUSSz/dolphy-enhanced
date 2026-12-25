@@ -134,10 +134,10 @@ fun AudioScannerScreen(navController: NavController) {
         btClass: BluetoothClass? = null,
         hasFastPair: Boolean = false,
     ) {
-        val name = try { device.name } catch (_: SecurityException) { null } ?: "Unknown Device"
+        val advertisedName = try { device.name } catch (_: SecurityException) { null }?.takeIf { it.isNotBlank() }
         val majorClass = btClass?.majorDeviceClass ?: BluetoothClass.Device.Major.UNCATEGORIZED
 
-        val n = name.lowercase()
+        val n = advertisedName.orEmpty().lowercase()
         val isAudio = majorClass == BluetoothClass.Device.Major.AUDIO_VIDEO ||
             n.contains("buds") || n.contains("airpods") || n.contains("head") ||
             n.contains("ear") || n.contains("audio") || n.contains("speaker") ||
@@ -152,13 +152,12 @@ fun AudioScannerScreen(navController: NavController) {
 
         if (isAudio || hasFastPair) {
             val prev = devices[device.address]
-            val displayName = when {
-                name.isNotBlank() && name != "Unknown Device" -> name
-                hasFastPair || prev?.hasFastPair == true -> prev?.name?.takeIf {
-                    it.isNotBlank() && it != "Unknown Device"
-                } ?: "Fast Pair audio"
-                else -> prev?.name ?: "Unknown Audio"
-            }
+            // No advertised name: fall back to the MAC address so the row
+            // always identifies the device instead of a generic "Unknown"
+            // label shared by every unnamed device.
+            val displayName = advertisedName
+                ?: prev?.name?.takeIf { it.isNotBlank() }
+                ?: device.address
             devices[device.address] = ScannerDeviceUi(
                 name = displayName,
                 address = device.address,
@@ -702,11 +701,13 @@ fun AudioDeviceRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    device.address,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (device.name != device.address) {
+                    Text(
+                        device.address,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
                     vendor ?: stringResource(R.string.oui_unknown),
                     style = MaterialTheme.typography.labelSmall,

@@ -123,7 +123,7 @@ object CameraNetworkScanner {
                 emit(
                     FoundCamera(
                         ip = ip,
-                        name = name.ifBlank { "ONVIF Camera" },
+                        name = name.ifBlank { mac ?: ip },
                         brand = brand.ifBlank { lookupBrand(mac) ?: "ONVIF" },
                         mac = mac,
                         source = "ONVIF",
@@ -154,8 +154,8 @@ object CameraNetworkScanner {
                                 val brand = detectHttpBrandStrict(ip)
                                     ?: lookupBrand(mac)
                                     ?: guessBrandFromPorts(open)
-                                val name = detectHttpTitleStrict(ip)
-                                    ?: "$brand Camera"
+                                val name = detectHttpTitleStrict(ip)?.takeIf { it.isNotBlank() }
+                                    ?: mac ?: ip
                                 emit(
                                     FoundCamera(
                                         ip = ip,
@@ -292,7 +292,7 @@ object CameraNetworkScanner {
                     if (!epLow.contains("onvif") && !epLow.contains("device_service") &&
                         !epLow.contains("media") && !xml.contains("NetworkVideoTransmitter", ignoreCase = true)
                     ) continue
-                    val name = parseScopeName(scopes) ?: "ONVIF Camera"
+                    val name = parseScopeName(scopes) ?: ""
                     val brand = parseScopeBrand(scopes) ?: "ONVIF"
                     onDevice(cleanIp, name, brand, endpoint)
                 } catch (_: Exception) {

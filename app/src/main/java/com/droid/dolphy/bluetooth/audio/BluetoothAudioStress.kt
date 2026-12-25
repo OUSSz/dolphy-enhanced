@@ -377,7 +377,7 @@ fun BtAudioStressScanScreen(navController: NavController) {
             device.name
         } catch (_: SecurityException) {
             null
-        } ?: "Unknown audio"
+        }?.takeIf { it.isNotBlank() } ?: device.address
         val old = devices[device.address]
         val nextRssi = if (rssi == Int.MIN_VALUE) (old?.rssi ?: Int.MIN_VALUE) else rssi
         val mergedSource = when {
@@ -387,7 +387,7 @@ fun BtAudioStressScanScreen(navController: NavController) {
             else -> "${old.source}+${source}"
         }
         devices[device.address] = StressDeviceUi(
-            name = if (name.isBlank()) "Unknown audio" else name,
+            name = name,
             address = device.address,
             rssi = nextRssi,
             source = mergedSource
@@ -591,7 +591,9 @@ fun BtAudioStressScanScreen(navController: NavController) {
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text("MAC: ${device.address}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (device.name != device.address) {
+                                        Text("MAC: ${device.address}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                     Text(
                                         if (device.rssi == Int.MIN_VALUE) "RSSI: n/a" else "RSSI: ${device.rssi}",
                                         style = MaterialTheme.typography.bodySmall,

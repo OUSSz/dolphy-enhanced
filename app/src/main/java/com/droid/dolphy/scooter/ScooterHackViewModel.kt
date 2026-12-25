@@ -38,11 +38,11 @@ class ScooterHackViewModel(app: Application) : AndroidViewModel(app) {
             val address = result.device.address ?: return
             val name = result.device.name
                 ?: result.scanRecord?.deviceName
-                ?: "Scooter"
+                ?: address
             val rssi = result.rssi
             val existing = deviceMap[address]
             deviceMap[address] = (existing ?: ScooterDevice(address, name, rssi)).copy(
-                name = if (name.isNotBlank()) name else existing?.name ?: "Scooter",
+                name = if (name.isNotBlank()) name else existing?.name ?: address,
                 rssi = rssi,
                 isConnected = existing?.isConnected == true || _connectedAddress.value == address,
                 isConnecting = existing?.isConnecting == true,

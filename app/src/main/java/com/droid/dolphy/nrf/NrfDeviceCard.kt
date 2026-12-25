@@ -90,7 +90,7 @@ fun NrfDeviceCard(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = device.name ?: "Unknown",
+                        text = device.name ?: device.address,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,

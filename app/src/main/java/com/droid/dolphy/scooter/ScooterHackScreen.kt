@@ -243,7 +243,7 @@ private fun ScooterDeviceCard(
                         maxLines = 1,
                     )
                     Text(
-                        text = "${scooter.address} · ${scooter.rssi} dBm",
+                        text = if (scooter.name == scooter.address) "${scooter.rssi} dBm" else "${scooter.address} · ${scooter.rssi} dBm",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant,
                         maxLines = 1,

@@ -991,7 +991,6 @@ The authors and contributors accept no responsibility for misuse. By continuing 
     <string name="common_read_file_failed">Could not read file</string>
     <string name="common_empty_file">Empty file</string>
     <string name="whisperpair_device_not_paired">Device is not paired</string>
-    <string name="whisperpair_unknown_device">Unknown device</string>
     <string name="zero_js_runner_unavailable">JS Runner is not implemented in the Android version</string>
     <string name="zero_updater_firmware_only">Updater is available only in firmware</string>
     <string name="zero_u2f_unsupported">U2F is not supported by the Android version</string>
