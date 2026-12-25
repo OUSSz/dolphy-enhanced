@@ -991,7 +991,6 @@
     <string name="common_read_file_failed">Не удалось прочитать файл</string>
     <string name="common_empty_file">Пустой файл</string>
     <string name="whisperpair_device_not_paired">Устройство не сопряжено</string>
-    <string name="whisperpair_unknown_device">Неизвестное устройство</string>
     <string name="zero_js_runner_unavailable">JS Runner не реализован в Android-версии</string>
     <string name="zero_updater_firmware_only">Updater доступен только в firmware</string>
     <string name="zero_u2f_unsupported">U2F не поддерживается Android-версией</string>

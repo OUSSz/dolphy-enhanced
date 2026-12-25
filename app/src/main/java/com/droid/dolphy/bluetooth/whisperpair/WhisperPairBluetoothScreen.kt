@@ -422,6 +422,7 @@ private fun ScannerTab(
         ) {
             items(devices.sortedByDescending { it.rssi }, key = { it.address }) { device ->
                 val vendor = remember(device.address) { OuiDatabase.vendor(context, device.address) }
+                val displayName = device.name?.takeIf { it.isNotBlank() } ?: device.address
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Row(
@@ -430,7 +431,7 @@ private fun ScannerTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                device.name ?: stringResource(R.string.whisperpair_unknown_device),
+                                displayName,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
@@ -446,7 +447,9 @@ private fun ScannerTab(
                                 )
                             }
                         }
-                        Text(device.address, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        if (device.name?.isNotBlank() == true) {
+                            Text(device.address, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        }
                         Text(vendor ?: stringResource(R.string.oui_unknown), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         Text("RSSI: ${device.rssi}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         Text(stringResource(R.string.whisperpair_connecting_ru) + ": ${device.status}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
@@ -496,10 +499,13 @@ private fun PairedTab(
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(devices, key = { it.address }) { device ->
                     val vendor = remember(device.address) { OuiDatabase.vendor(context, device.address) }
+                    val displayName = device.name?.takeIf { it.isNotBlank() } ?: device.address
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                            Text(device.name ?: stringResource(R.string.whisperpair_unknown_device), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                            Text(device.address, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            Text(displayName, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                            if (device.name?.isNotBlank() == true) {
+                                Text(device.address, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            }
                             Text(vendor ?: stringResource(R.string.oui_unknown), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                             audioStates[device.address]?.message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
                             exploitResults[device.address]?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
@@ -685,16 +691,19 @@ private fun TwsTab(
         ) {
             items(devices.sortedByDescending { it.rssi }, key = { it.address }) { device ->
                 val vendor = remember(device.address) { OuiDatabase.vendor(context, device.address) }
+                val displayName = device.name?.takeIf { it.isNotBlank() } ?: device.address
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Text(
-                            device.name ?: stringResource(R.string.whisperpair_unknown_device),
+                            displayName,
                             color = MaterialTheme.colorScheme.onSurface,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(device.address, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        if (device.name?.isNotBlank() == true) {
+                            Text(device.address, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        }
                         Text(vendor ?: stringResource(R.string.oui_unknown), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                         if (device.rssi != Short.MIN_VALUE.toInt()) {
                             Text("RSSI: ${device.rssi}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)

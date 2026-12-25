@@ -292,11 +292,12 @@ class DolphyChatManager(private val context: Context) {
                         val userName = if (serviceData != null) {
                             try {
                                 String(serviceData, StandardCharsets.UTF_8).removePrefix("DOLPHY:")
+                                    .takeIf { it.isNotBlank() } ?: result.device.address
                             } catch (e: Exception) {
-                                "Unknown"
+                                result.device.address
                             }
                         } else {
-                            result.device.name ?: "Unknown"
+                            result.device.name?.takeIf { it.isNotBlank() } ?: result.device.address
                         }
 
 

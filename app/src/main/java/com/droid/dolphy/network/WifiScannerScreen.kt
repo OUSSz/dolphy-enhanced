@@ -556,6 +556,13 @@ private fun WifiNetworkRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (network.bssid.isNotBlank()) {
+                    Text(
+                        text = network.bssid,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 LinearProgressIndicator(
                     progress = { network.signalPercent / 100f },
                     modifier = Modifier

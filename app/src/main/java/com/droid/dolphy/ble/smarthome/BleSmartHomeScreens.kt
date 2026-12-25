@@ -130,7 +130,9 @@ fun BleSmartHomeScanScreen(navController: NavController) {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val device = result.device ?: return
                 val addr = device.address ?: return
-                val name = result.scanRecord?.deviceName ?: device.name ?: "BLE device"
+                val name = result.scanRecord?.deviceName?.takeIf { it.isNotBlank() }
+                    ?: device.name?.takeIf { it.isNotBlank() }
+                    ?: addr
                 val vendor = BleVendorDb.getVendorLabel(context, addr)
                 val rssi = result.rssi
                 items = (items.filterNot { it.address == addr } + SmartHomeScanItem(addr, name, vendor, rssi))
@@ -255,8 +257,13 @@ fun BleSmartHomeScanScreen(navController: NavController) {
                         M3SegmentedListItem(
                             index = index,
                             count = count,
-                            headline = item.vendor.takeIf { it != "Unknown" } ?: "Smart Light",
-                            supporting = "${item.address} • ${item.rssi} dBm",
+                            headline = item.name,
+                            overline = item.vendor.takeIf { it != "Unknown" },
+                            supporting = if (item.name == item.address) {
+                                "${item.rssi} dBm"
+                            } else {
+                                "${item.address} • ${item.rssi} dBm"
+                            },
                             leadingIcon = Icons.Default.Lightbulb,
                             leadingIconTint = accent,
                             onClick = {

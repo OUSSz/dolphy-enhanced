@@ -599,8 +599,13 @@ fun RouterControlPanel(device: LanDevice, accent: Color) {
             }
             Spacer(Modifier.width(16.dp))
             Column {
-                Text(device.hostname ?: vendorName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(device.ip, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(device.hostname?.takeIf { it.isNotBlank() } ?: device.ip, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                if (device.hostname?.isNotBlank() == true) {
+                    Text(device.ip, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (device.mac != null) {
+                    Text(device.mac, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
 
@@ -832,9 +837,14 @@ private fun DeviceCard(device: LanDevice, accent: Color) {
             Column(
                 modifier = Modifier.weight(1f)
             ) {
+                // Title always identifies the device: hostname when known,
+                // otherwise the MAC address, otherwise the IP.
+                val title = device.hostname?.takeIf { it.isNotBlank() }
+                    ?: device.mac?.takeIf { it.isNotBlank() }
+                    ?: device.ip
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = device.hostname ?: device.ip,
+                        text = title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -857,11 +867,21 @@ private fun DeviceCard(device: LanDevice, accent: Color) {
                     }
                 }
 
-                Text(
-                    text = device.ip,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (title != device.ip) {
+                    Text(
+                        text = device.ip,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (device.mac != null && title != device.mac) {
+                    Text(
+                        text = device.mac,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 if (device.brand != null) {
                     Text(

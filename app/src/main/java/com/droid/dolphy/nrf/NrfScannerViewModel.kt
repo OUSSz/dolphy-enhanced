@@ -291,7 +291,7 @@ class NrfScannerViewModel : ViewModel() {
 
         val nrfDevice = NrfDevice(
             address = device.address,
-            name = device.name ?: "Unknown",
+            name = device.name?.takeIf { it.isNotBlank() } ?: device.address,
             type = deviceType,
             rssi = rssi,
             txPower = scanRecord?.txPowerLevel,
@@ -337,7 +337,7 @@ class NrfScannerViewModel : ViewModel() {
                                     device?.let {
                                         val nrfDevice = NrfDevice(
                                             address = it.address,
-                                            name = it.name ?: "Unknown",
+                                            name = it.name?.takeIf { it.isNotBlank() } ?: it.address,
                                             type = DeviceType.CLASSIC_DEVICE,
                                             rssi = rssi,
                                             deviceClass = it.bluetoothClass?.deviceClass,
