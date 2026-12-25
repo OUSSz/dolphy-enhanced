@@ -41,6 +41,7 @@ class NrfScannerViewModel : ViewModel() {
     private var context: Context? = null
     private var classicScanReceiver: BroadcastReceiver? = null
     private var currentGatt: BluetoothGatt? = null
+    private var bleScanCallback: ScanCallback? = null
 
     fun initialize(context: Context, bluetoothAdapter: BluetoothAdapter?) {
         this.context = context
@@ -213,7 +214,7 @@ class NrfScannerViewModel : ViewModel() {
     private fun startBleScanning() {
         viewModelScope.launch {
             try {
-                bleScanner?.startScan(object : ScanCallback() {
+                val callback = object : ScanCallback() {
                     override fun onScanResult(callbackType: Int, result: ScanResult) {
                         try {
                             processBleResult(result)
@@ -225,7 +226,9 @@ class NrfScannerViewModel : ViewModel() {
                     override fun onScanFailed(errorCode: Int) {
                         super.onScanFailed(errorCode)
                     }
-                })
+                }
+                bleScanCallback = callback
+                bleScanner?.startScan(callback)
             } catch (e: SecurityException) {
                 e.printStackTrace()
             } catch (e: Exception) {
@@ -236,7 +239,8 @@ class NrfScannerViewModel : ViewModel() {
 
     private fun stopBleScanning() {
         try {
-            bleScanner?.stopScan(object : ScanCallback() {})
+            bleScanCallback?.let { bleScanner?.stopScan(it) }
+            bleScanCallback = null
         } catch (e: SecurityException) {
             e.printStackTrace()
         } catch (e: Exception) {
